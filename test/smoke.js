@@ -1,0 +1,80 @@
+/* Smoke test : exécute les render de chaque page avec un DOM minimal simulé,
+   pour détecter les erreurs runtime (fonctions manquantes, accès null, etc.).
+   Ne teste pas le visuel — ça, c'est le rôle du screenshot. */
+
+// ---- DOM shim minimal ----
+const store = {};
+global.localStorage = { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } };
+global.requestAnimationFrame = () => 0;
+global.cancelAnimationFrame = () => {};
+global.navigator = { vibrate: () => {} };
+global.window = global;
+global.scrollTo = () => {};
+global.Chart = function () { return { destroy() {} }; };
+global.AudioContext = function () { return { createOscillator: () => ({ connect() {}, start() {}, stop() {}, frequency: {}, type: '' }), createGain: () => ({ connect() {}, gain: {} }), currentTime: 0, destination: {} }; };
+
+function makeEl() {
+  const el = {
+    _children: [], style: {}, dataset: {}, classList: { _s: new Set(), add(...c) { c.forEach(x => this._s.add(x)); }, remove(...c) { c.forEach(x => this._s.delete(x)); }, toggle(c, f) { if (f) this._s.add(c); else this._s.delete(c); }, contains(c) { return this._s.has(c); } },
+    _html: '', get innerHTML() { return this._html; }, set innerHTML(v) { this._html = String(v); },
+    set textContent(v) { this._text = String(v); }, get textContent() { return this._text || ''; },
+    value: '', appendChild() {}, addEventListener() {}, removeEventListener() {},
+    querySelector: () => makeEl(), querySelectorAll: () => [],
+    getContext: () => ({}), click() {}, focus() {}
+  };
+  return el;
+}
+const elCache = {};
+global.document = {
+  readyState: 'complete',
+  getElementById: id => (elCache[id] = elCache[id] || makeEl()),
+  querySelector: () => makeEl(),
+  querySelectorAll: () => [],
+  createElement: () => makeEl(),
+  addEventListener: (ev, fn) => { if (ev === 'DOMContentLoaded') global._domReady = fn; },
+  body: makeEl()
+};
+
+// ---- charge les sources dans l'ordre du build ----
+const fs = require('fs'), path = require('path'), vm = require('vm');
+const root = path.join(__dirname, '..');
+const files = ['data/exercise-db.js', 'data/programs.js', 'js/core.js', 'js/timers.js', 'js/animations.js', 'js/ui.js', 'js/ui2.js', 'js/ui3.js'];
+const ctx = vm.createContext(global);
+let loaded = 0;
+for (const f of files) {
+  let src = fs.readFileSync(path.join(root, f), 'utf8');
+  src = src.replace(/if\s*\(\s*typeof module[\s\S]*?\};?\s*$/m, ''); // retire exports
+  try { vm.runInContext(src, ctx, { filename: f }); loaded++; }
+  catch (e) { console.log('LOAD FAIL', f, e.message); process.exit(1); }
+}
+console.log('✓ ' + loaded + ' fichiers chargés sans erreur');
+
+// ---- exécute init + chaque render ----
+const pages = ['home', 'program', 'train', 'stats', 'more', 'nutrition', 'mobility', 'posture', 'prevention', 'meditation', 'prs', 'athletics', 'profile'];
+let fails = 0;
+try { global.initApp(); console.log('✓ initApp OK'); } catch (e) { console.log('✗ initApp:', e.message, '\n', e.stack.split('\n').slice(1, 3).join('\n')); fails++; }
+for (const p of pages) {
+  try { global.nav(p); console.log('✓ nav(' + p + ')'); }
+  catch (e) { console.log('✗ nav(' + p + '):', e.message); console.log('  ', (e.stack || '').split('\n')[1]); fails++; }
+}
+// stats sub-tabs
+for (const t of ['overview', 'exercises', 'muscles', 'athletics']) {
+  try { vm.runInContext(`statsTab='${t}'; renderStats();`, ctx); console.log('✓ statsTab ' + t); } catch (e) { console.log('✗ statsTab ' + t + ':', e.message); fails++; }
+}
+// program with each equipment profile + gym day
+try { vm.runInContext("curDayIdx=1; curEquip=['salle']; renderProgram();", ctx); console.log('✓ program gym/salle'); } catch (e) { console.log('✗ program gym:', e.message); console.log((e.stack||'').split('\n')[1]); fails++; }
+try { vm.runInContext("curEquip=['poids-du-corps']; renderProgram();", ctx); console.log('✓ program gym/bodyweight'); } catch (e) { console.log('✗ program bw:', e.message); fails++; }
+// start a session and finish it (via le contexte vm car curSession est un let)
+try {
+  vm.runInContext("startSession(1); curSession.exercises.forEach(st=>st.sets.forEach(s=>{s.weight=50;s.reps='5';s.done=true;})); finishSession();", ctx);
+  console.log('✓ session complète + enregistrée');
+} catch (e) { console.log('✗ session:', e.message); console.log((e.stack||'').split('\n')[1]); fails++; }
+// exercise detail sheet for several exercises
+for (const id of ['squat-barre', 'broad-jump', 'neck-isometrics', 'face-pull', 'hip-90-90']) {
+  try { global.showExDetail(id); console.log('✓ showExDetail ' + id); } catch (e) { console.log('✗ showExDetail ' + id + ':', e.message); fails++; }
+}
+// PR save (Storage est un const dans le contexte vm → on l'appelle via le contexte)
+try { vm.runInContext("Storage.setForcePR('bench-press','salle',72.5,5); renderPRs();", ctx); console.log('✓ PR flow'); } catch (e) { console.log('✗ PR:', e.message); fails++; }
+
+console.log(fails === 0 ? '\n✅ SMOKE TEST PASSED' : '\n❌ ' + fails + ' échec(s)');
+process.exit(fails === 0 ? 0 : 1);
