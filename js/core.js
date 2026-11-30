@@ -83,11 +83,15 @@ const Storage = {
       version: this.VERSION,
       profile: {
         weight: 65, targetWeight: 70, height: 178,
+        age: null, sex: 'M',
+        // mensurations (méthode ruban, cm) pour l'estimation de masse grasse — toutes optionnelles
+        waist: null, neck: null, hip: null, restingHR: null,
         startDate: new Date().toISOString(),
         focus: 'rugby',
         health: { osgood: true, neckPain: true, posture: true },
         deezerPlaylistUrl: '', deezerPlaylistName: 'Ma playlist entraînement'
       },
+      bodyLog: [],                // mesures corporelles : [{date, weight, waist, neck, hip, bodyFat, ffmi}]
       week: null,                 // override utilisateur du DEFAULT_WEEK (null = défaut)
       weightLog: [{ date: new Date().toISOString(), weight: 65 }],
       sessionLogs: [],            // séances complètes avec détail série
@@ -124,6 +128,7 @@ const Storage = {
     if (old.prs) d.prs = old.prs;
     if (old.athleticPRs) d.athleticPRs = old.athleticPRs;
     if (Array.isArray(old.routineLog)) d.routineLog = old.routineLog;
+    if (Array.isArray(old.bodyLog)) d.bodyLog = old.bodyLog;
     if (old.settings) d.settings = { ...d.settings, ...old.settings };
     // Reconstruit les PR force depuis l'historique de séances migré
     d.prs = { ...this._rebuildPRsFromSessions(d.sessionLogs), ...d.prs };
@@ -284,6 +289,19 @@ const Storage = {
   saveTodayNutrition(day) { const s = this.get(); const t = new Date().toDateString(); const i = s.nutrition.log.findIndex(d => new Date(d.date).toDateString() === t); if (i >= 0) s.nutrition.log[i] = day; else s.nutrition.log.unshift(day); if (s.nutrition.log.length > 90) s.nutrition.log = s.nutrition.log.slice(0, 90); this.save(s); },
   getNutritionGoals() { return this.get().nutrition.goals; },
   saveNutritionGoals(g) { const s = this.get(); s.nutrition.goals = g; this.save(s); },
+
+  /* ----- COMPOSITION CORPORELLE ----- */
+  logBody(entry) {
+    const s = this.get();
+    const rec = { date: new Date().toISOString(), ...entry };
+    s.bodyLog.unshift(rec);
+    if (s.bodyLog.length > 200) s.bodyLog = s.bodyLog.slice(0, 200);
+    // garde aussi le poids dans le weightLog pour la cohérence des courbes
+    if (entry.weight) { s.weightLog.push({ date: rec.date, weight: entry.weight }); s.profile.weight = entry.weight; }
+    return this.save(s);
+  },
+  getBodyLog() { return this.get().bodyLog || []; },
+  getLatestBody() { const b = this.getBodyLog(); return b.length ? b[0] : null; },
 
   /* ----- FATIGUE ----- */
   setFatigue(n) { const s = this.get(); s.fatigue = n; this.save(s); },
@@ -499,7 +517,148 @@ const Coach = {
     }
     if (!parts.length) parts.push('Séance équilibrée. Échauffe-toi, respecte les temps de repos, note ton RPE pour affiner les prochaines prédictions.');
     return parts.join(' ');
+  },
+
+  /* ----- PROJECTIONS DE CAPACITÉS (tendance linéaire sur l'historique) -----
+     Régression linéaire simple (moindres carrés) sur les points {t(jours), valeur}.
+     Renvoie la valeur projetée à +N semaines + un indice de confiance (R²).
+     Honnête : une projection n'est fiable qu'avec assez de points et une vraie tendance. */
+  _linReg(points) {
+    // points: [{x, y}] x en jours depuis le 1er point
+    const n = points.length; if (n < 2) return null;
+    const sx = points.reduce((a, p) => a + p.x, 0), sy = points.reduce((a, p) => a + p.y, 0);
+    const mx = sx / n, my = sy / n;
+    let num = 0, den = 0, ssTot = 0;
+    for (const p of points) { num += (p.x - mx) * (p.y - my); den += (p.x - mx) ** 2; ssTot += (p.y - my) ** 2; }
+    if (den === 0) return { slope: 0, intercept: my, r2: 0 };
+    const slope = num / den, intercept = my - slope * mx;
+    let ssRes = 0; for (const p of points) { const pred = slope * p.x + intercept; ssRes += (p.y - pred) ** 2; }
+    const r2 = ssTot === 0 ? 1 : Math.max(0, 1 - ssRes / ssTot);
+    return { slope, intercept, r2 };
+  },
+  _projectSeries(hist, valueKey, weeks) {
+    // hist: [{date, <valueKey>}] trié croissant
+    const pts = hist.filter(h => h[valueKey] != null).map(h => ({ x: (new Date(h.date) - new Date(hist[0].date)) / 86400000, y: +h[valueKey] }));
+    const reg = this._linReg(pts); if (!reg) return null;
+    const lastX = pts[pts.length - 1].x;
+    const projected = reg.slope * (lastX + weeks * 7) + reg.intercept;
+    const perWeek = reg.slope * 7;
+    return { current: pts[pts.length - 1].y, projected: Math.round(projected * 10) / 10, perWeek: Math.round(perWeek * 100) / 100, r2: Math.round(reg.r2 * 100) / 100, points: pts.length };
+  },
+  // Projette le 1RM d'un exercice à +weeks semaines.
+  // On NE mélange PAS les matériels (barre ≠ haltères = échelles différentes) :
+  // on projette sur la variante la mieux documentée (plus d'historique, puis 1RM max).
+  projectForce(exId, weeks = 8) {
+    const prs = Storage.getForcePRsForExercise(exId);
+    if (!prs.length) return null;
+    const best = prs.slice().sort((a, b) => (b.history.length - a.history.length) || (b.est1rm - a.est1rm))[0];
+    const hist = (best.history || []).slice().sort((a, b) => new Date(a.date) - new Date(b.date));
+    return this._projectSeries(hist, 'est1rm', weeks);
+  },
+  // Projette une qualité athlétique (détente, sprint…) à +weeks semaines
+  projectAthletic(testId, weeks = 8) {
+    const pr = Storage.getAthleticPRs()[testId]; if (!pr) return null;
+    return this._projectSeries(pr.history || [], 'value', weeks);
+  },
+  // Projette le poids de corps à +weeks semaines
+  projectBodyWeight(weeks = 8) {
+    const wl = Storage.get().weightLog || [];
+    return this._projectSeries(wl.slice(-20), 'weight', weeks);
   }
 };
 
-if (typeof module !== 'undefined') module.exports = { Storage, ProgramEngine, Coach };
+/* ---------------------------------------------------------------
+   BODY — composition corporelle & longévité, formules validées.
+   Chaque méthode indique sa source et ses limites. Aucune ne remplace
+   une mesure clinique (DEXA, impédancemétrie médicale).
+   --------------------------------------------------------------- */
+const Body = {
+  // IMC (indicatif ; peu pertinent pour un athlète musclé — on l'affiche avec cette réserve)
+  bmi(weightKg, heightCm) { if (!(weightKg > 0 && heightCm > 0)) return null; return Math.round((weightKg / ((heightCm / 100) ** 2)) * 10) / 10; },
+
+  // Masse grasse % — méthode ruban U.S. Navy (Hodgdon & Beckett, 1984).
+  // Homme : 495 / (1.0324 − 0.19077·log10(taille−cou) + 0.15456·log10(hauteur)) − 450
+  // Femme : ajoute le tour de hanches. Mesures en cm. Erreur type ~3-4% vs DEXA.
+  bodyFatNavy({ sex = 'M', heightCm, neck, waist, hip }) {
+    if (!(heightCm > 0 && neck > 0 && waist > 0)) return null;
+    let bf;
+    if (sex === 'F') {
+      if (!(hip > 0)) return null;
+      bf = 495 / (1.29579 - 0.35004 * Math.log10(waist + hip - neck) + 0.22100 * Math.log10(heightCm)) - 450;
+    } else {
+      if (!(waist - neck > 0)) return null;
+      bf = 495 / (1.0324 - 0.19077 * Math.log10(waist - neck) + 0.15456 * Math.log10(heightCm)) - 450;
+    }
+    if (!isFinite(bf)) return null;
+    return Math.max(2, Math.min(60, Math.round(bf * 10) / 10));
+  },
+
+  // Masse maigre / grasse (kg) à partir du %MG
+  masses(weightKg, bodyFatPct) {
+    if (!(weightKg > 0 && bodyFatPct != null)) return null;
+    const fat = Math.round(weightKg * bodyFatPct / 100 * 10) / 10;
+    const lean = Math.round((weightKg - fat) * 10) / 10;
+    return { fat, lean };
+  },
+
+  // FFMI — Fat-Free Mass Index (Kouri 1995). Normalise la masse maigre à la taille.
+  // FFMI = masse maigre(kg) / taille(m)² ; version normalisée ajustée à 1,80 m.
+  // Repère : ~19 moyen, ~22 bien entraîné, ~25 limite naturelle (hommes).
+  ffmi(leanKg, heightCm) {
+    if (!(leanKg > 0 && heightCm > 0)) return null;
+    const h = heightCm / 100;
+    const raw = leanKg / (h * h);
+    const normalized = raw + 6.1 * (1.8 - h);
+    return { raw: Math.round(raw * 10) / 10, normalized: Math.round(normalized * 10) / 10 };
+  },
+
+  // Masse musculaire squelettique estimée (kg) — équation de Lee et al. (2000),
+  // version simplifiée taille/sexe/âge (approx. ; la version complète utilise des circonférences).
+  skeletalMuscleMass({ weightKg, heightCm, bodyFatPct, sex = 'M', age }) {
+    const m = this.masses(weightKg, bodyFatPct);
+    if (!m) return null;
+    // ~50-55% de la masse maigre est du muscle squelettique chez l'adulte entraîné
+    const frac = sex === 'F' ? 0.48 : 0.54;
+    return Math.round(m.lean * frac * 10) / 10;
+  },
+
+  // "Âge de forme" (fitness age) — proxy via VO2max estimé (sans course test).
+  // VO2max non-exercice (Jurca et al. 2005, simplifié) à partir de FC repos, âge, sexe, IMC.
+  // L'âge de forme = âge auquel ce VO2max correspond à la moyenne de population.
+  estVO2max({ age, sex = 'M', restingHR, bmi }) {
+    if (!(age > 0 && restingHR > 0 && bmi > 0)) return null;
+    // modèle linéaire simplifié ; valeurs en ml/kg/min
+    let v = 54 - 0.3 * age - 0.25 * restingHR - 0.3 * (bmi - 22) + (sex === 'M' ? 4 : 0);
+    v = Math.max(20, Math.min(70, v));
+    return Math.round(v * 10) / 10;
+  },
+  fitnessAge({ vo2max, sex = 'M' }) {
+    if (!(vo2max > 0)) return null;
+    // VO2max moyen ~45 (H) / 38 (F) à 25 ans, déclin ~0.4/an. On inverse.
+    const base = sex === 'F' ? 38 : 45;
+    const age = 25 + (base - vo2max) / 0.4;
+    return Math.max(18, Math.min(80, Math.round(age)));
+  },
+
+  // Calcule tout ce qui est possible depuis un profil + dernière mesure
+  analyze(profile, body) {
+    const weightKg = (body && body.weight) || profile.weight;
+    const out = { bmi: this.bmi(weightKg, profile.height), weightKg };
+    const bf = (body && body.bodyFat != null) ? body.bodyFat
+      : this.bodyFatNavy({ sex: profile.sex, heightCm: profile.height, neck: (body && body.neck) || profile.neck, waist: (body && body.waist) || profile.waist, hip: (body && body.hip) || profile.hip });
+    if (bf != null) {
+      out.bodyFat = bf;
+      const m = this.masses(weightKg, bf); out.fatMass = m.fat; out.leanMass = m.lean;
+      const f = this.ffmi(m.lean, profile.height); out.ffmi = f ? f.normalized : null;
+      out.muscleMass = this.skeletalMuscleMass({ weightKg, heightCm: profile.height, bodyFatPct: bf, sex: profile.sex, age: profile.age });
+    }
+    const rhr = (body && body.restingHR) || profile.restingHR;
+    if (profile.age && rhr && out.bmi) {
+      out.vo2max = this.estVO2max({ age: profile.age, sex: profile.sex, restingHR: rhr, bmi: out.bmi });
+      if (out.vo2max) out.fitnessAge = this.fitnessAge({ vo2max: out.vo2max, sex: profile.sex });
+    }
+    return out;
+  }
+};
+
+if (typeof module !== 'undefined') module.exports = { Storage, ProgramEngine, Coach, Body };

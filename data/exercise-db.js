@@ -1464,6 +1464,222 @@ const EXERCISE_DB = {
       { name: "Étirement élévateur de la scapula (regard vers l'aisselle)", equipment: ["aucun"], equipmentProfiles: ["poids-du-corps"] },
       { name: "Auto-massage trapèze (balle)", equipment: ["aucun"], equipmentProfiles: ["salle", "maison-halteres"] }
     ]
+  },
+
+  "power-clean": {
+    name: "Épaulé (power clean)",
+    category: "puissance",
+    patterns: ["hinge", "jump"],
+    muscles: ["Chaîne postérieure", "Trapèzes", "Épaules", "Quadriceps"],
+    primaryMuscle: "Puissance explosive (triple extension)",
+    equipment: ["barre", "rack"],
+    equipmentProfiles: ["salle"],
+    level: "avance",
+    feel: "Explosion totale du sol : chevilles-genoux-hanches s'étendent d'un coup. La barre « flotte » puis tu te glisses dessous. Le mouvement roi pour la puissance athlétique (NFL).",
+    cues: ["Barre sur le milieu du pied, dos plat, épaules devant la barre", "1er tirage régulier jusqu'aux genoux", "Explosion violente des hanches (triple extension)", "Hausse les épaules puis passe les coudes vite devant", "Réceptionne en quart de squat, coudes hauts"],
+    tempo: "Explosif",
+    sets: "5", reps: "3", rest: 180,
+    baseWeight: 40, progressionRate: 2.5,
+    kneeImpact: "modere",
+    osgoodNote: "La réception en flexion charge le genou : amortis et limite la profondeur si gêne. Reste sur des charges techniques, pas maximales.",
+    videoUrl: "",
+    athleticQualities: ["puissance", "force-max", "detente"],
+    variants: [
+      { name: "Épaulé suspendu (hang clean, départ aux genoux)", equipment: ["barre"], equipmentProfiles: ["salle"] },
+      { name: "Épaulé haltères (dumbbell clean)", equipment: ["halteres"], equipmentProfiles: ["maison-halteres"] }
+    ]
+  },
+
+  "depth-jump": {
+    name: "Saut en contrebas (depth jump)",
+    category: "pliometrie",
+    patterns: ["jump"],
+    muscles: ["Quadriceps", "Mollets", "Fessiers", "Système nerveux"],
+    primaryMuscle: "Pliométrie réactive (cycle étirement-raccourcissement)",
+    equipment: ["box"],
+    equipmentProfiles: ["salle", "terrain"],
+    level: "avance",
+    feel: "Tu descends d'une box, et à l'instant où tu touches le sol tu rebondis le plus vite et haut possible. Développe la réactivité pure — le temps de contact au sol doit être minimal.",
+    cues: ["Box basse au début (20-30 cm)", "Descends (ne saute pas vers le bas), atterris sur l'avant des pieds", "Minimise le temps de contact : rebondis instantanément", "Atterris doux au second saut, genoux fléchis", "Qualité maximale, récup complète entre reps"],
+    tempo: "Explosif",
+    sets: "4", reps: "4", rest: 150,
+    baseWeight: 0, progressionRate: 0,
+    kneeImpact: "eleve",
+    osgoodNote: "Impact élevé sur le tendon rotulien. À réserver si les genoux sont asymptomatiques. Commence très bas (20 cm), faible volume, stoppe si douleur >3/10. Sinon remplace par des pogo hops au sol.",
+    videoUrl: "",
+    athleticQualities: ["detente", "puissance", "vitesse"],
+    variants: [
+      { name: "Pogo hops au sol (faible impact)", equipment: ["aucun"], equipmentProfiles: ["poids-du-corps", "terrain"] },
+      { name: "Saut sur box (concentrique seul, genou préservé)", equipment: ["box"], equipmentProfiles: ["salle", "terrain"] }
+    ]
+  },
+
+  "single-leg-hop": {
+    name: "Bonds sur une jambe (single-leg hop)",
+    category: "pliometrie",
+    patterns: ["jump"],
+    muscles: ["Quadriceps", "Fessiers", "Mollets", "Stabilisateurs cheville"],
+    primaryMuscle: "Puissance & stabilité unilatérale",
+    equipment: ["aucun"],
+    equipmentProfiles: ["terrain", "poids-du-corps", "salle"],
+    level: "intermediaire",
+    feel: "Enchaîne des bonds sur une seule jambe, en contrôlant chaque réception. Révèle et corrige les asymétries gauche/droite, clé pour la vitesse et la prévention.",
+    cues: ["Bonds vers l'avant sur une jambe, bras pour l'équilibre", "Atterris sur l'avant du pied, genou légèrement fléchi", "Stabilise 1s si débutant, enchaîne si avancé", "Même distance des deux côtés = symétrie", "Garde le genou aligné (pas vers l'intérieur)"],
+    tempo: "Explosif",
+    sets: "3", reps: "5/jambe", rest: 90,
+    baseWeight: 0, progressionRate: 0,
+    kneeImpact: "modere",
+    osgoodNote: "Charge le genou en réception unilatérale. Réduis la distance et le nombre de bonds si gêne ; privilégie la stabilité à l'explosivité au début.",
+    videoUrl: "",
+    athleticQualities: ["detente", "stabilite", "prevention"],
+    variants: [
+      { name: "Sauts latéraux sur une jambe (contrôle)", equipment: ["aucun"], equipmentProfiles: ["poids-du-corps", "terrain"] },
+      { name: "Hop & hold (réception tenue 2s)", equipment: ["aucun"], equipmentProfiles: ["poids-du-corps"] }
+    ]
+  },
+
+  "lateral-bound": {
+    name: "Bonds latéraux (skater max)",
+    category: "pliometrie",
+    patterns: ["jump"],
+    muscles: ["Fessiers", "Quadriceps", "Adducteurs/abducteurs", "Mollets"],
+    primaryMuscle: "Puissance latérale",
+    equipment: ["aucun"],
+    equipmentProfiles: ["terrain", "poids-du-corps", "salle"],
+    level: "intermediaire",
+    feel: "Projection latérale maximale d'un pied à l'autre, comme un patineur. Développe la puissance de changement de direction (crossover basket, cadrage rugby).",
+    cues: ["Pousse fort sur la jambe extérieure vers le côté", "Réceptionne sur l'autre jambe, absorbe en fléchissant", "Stabilise puis renvoie dans l'autre sens", "Gagne en distance latérale à chaque séance", "Buste stable, regard devant"],
+    tempo: "Explosif",
+    sets: "3", reps: "6/côté", rest: 90,
+    baseWeight: 0, progressionRate: 0,
+    kneeImpact: "modere",
+    osgoodNote: "Décélération latérale exigeante pour le genou. Amortis bien, réduis l'amplitude si gêne.",
+    videoUrl: "",
+    athleticQualities: ["agilite", "detente", "puissance"],
+    variants: [
+      { name: "Skater sous-maximal (contrôle)", equipment: ["aucun"], equipmentProfiles: ["poids-du-corps", "terrain"] },
+      { name: "Bond latéral avec maintien 1s", equipment: ["aucun"], equipmentProfiles: ["poids-du-corps"] }
+    ]
+  },
+
+  "t-test-agility": {
+    name: "T-test (agilité multidirectionnelle)",
+    category: "athletisme",
+    patterns: ["sprint"],
+    muscles: ["Jambes", "Système nerveux"],
+    primaryMuscle: "Agilité & changements de direction",
+    equipment: ["corde"],
+    equipmentProfiles: ["terrain"],
+    level: "intermediaire",
+    feel: "Parcours en T : sprint avant, pas chassés latéraux des deux côtés, puis retour arrière. Test de référence d'agilité (combine). Chronométré.",
+    cues: ["Sprint avant 10m jusqu'au cône central", "Pas chassés 5m à gauche, touche le cône", "Pas chassés 10m à droite, touche", "Reviens au centre, puis course arrière 10m", "Reste bas, ne croise pas les pieds en chassé"],
+    tempo: "Explosif",
+    sets: "4", reps: "1 (chrono)", rest: 120,
+    baseWeight: 0, progressionRate: 0,
+    kneeImpact: "modere",
+    osgoodNote: "Décélérations et pivots sollicitent le genou. Échauffe bien, pose des appuis francs, stoppe si douleur.",
+    videoUrl: "",
+    athleticQualities: ["agilite", "vitesse", "acceleration"],
+    variants: [
+      { name: "Parcours simplifié (3 cônes)", equipment: ["corde"], equipmentProfiles: ["terrain"] },
+      { name: "Aller-retour latéral seul (chassés)", equipment: ["aucun"], equipmentProfiles: ["terrain", "poids-du-corps"] }
+    ]
+  },
+
+  "flying-sprint": {
+    name: "Sprint lancé (vitesse max)",
+    category: "athletisme",
+    patterns: ["sprint"],
+    muscles: ["Ischio-jambiers", "Fessiers", "Mollets", "Système nerveux"],
+    primaryMuscle: "Vitesse de pointe",
+    equipment: ["aucun"],
+    equipmentProfiles: ["terrain"],
+    level: "intermediaire",
+    feel: "Après 15-20m de mise en action progressive, tu cours à vitesse maximale sur 20-30m « lancés ». Travaille la vitesse pure (différente de l'accélération départ arrêté).",
+    cues: ["Monte en vitesse progressivement sur 15-20m", "Zone de vitesse max : relâché, grande fréquence", "Épaules basses, bras rythment le mouvement", "Griffe le sol vers l'arrière (ne cherche pas à « pousser loin »)", "Décélère progressivement, jamais brutalement"],
+    tempo: "Explosif",
+    sets: "4", reps: "1 (20-30m lancés)", rest: 180,
+    baseWeight: 0, progressionRate: 0,
+    kneeImpact: "modere",
+    osgoodNote: "Le sprint à haute vitesse est globalement sûr pour le genou (peu d'impact frontal), mais échauffe ischios et quadriceps. Gère le volume.",
+    videoUrl: "",
+    athleticQualities: ["vitesse", "acceleration"],
+    variants: [
+      { name: "Montée de fréquence (wickets)", equipment: ["aucun"], equipmentProfiles: ["terrain"] },
+      { name: "Sprint en côte légère (sécurité ischios)", equipment: ["aucun"], equipmentProfiles: ["terrain"] }
+    ]
+  },
+
+  "hurdle-hops": {
+    name: "Sauts de haies (hurdle hops)",
+    category: "pliometrie",
+    patterns: ["jump"],
+    muscles: ["Quadriceps", "Mollets", "Fessiers"],
+    primaryMuscle: "Pliométrie verticale réactive",
+    equipment: ["aucun"],
+    equipmentProfiles: ["terrain", "salle"],
+    level: "intermediaire",
+    feel: "Enchaîne des sauts par-dessus des obstacles bas, pieds joints, avec un temps de contact au sol minimal. Rigidité et réactivité pour la détente.",
+    cues: ["Obstacles bas au départ (15-20 cm)", "Saute à deux pieds, genoux vers la poitrine", "Atterris et rebondis aussitôt (contact court)", "Bras synchronisés avec le saut", "Reste gainé, buste droit"],
+    tempo: "Explosif",
+    sets: "4", reps: "5-6 haies", rest: 120,
+    baseWeight: 0, progressionRate: 0,
+    kneeImpact: "eleve",
+    osgoodNote: "Sauts répétés = charge élevée sur la tubérosité tibiale. Utilise des obstacles très bas, peu de répétitions, et remplace par des pogo hops si douleur >3/10.",
+    videoUrl: "",
+    athleticQualities: ["detente", "puissance", "stabilite"],
+    variants: [
+      { name: "Pogo hops (sans obstacle, faible impact)", equipment: ["aucun"], equipmentProfiles: ["poids-du-corps", "terrain"] },
+      { name: "Sauts de haies latéraux", equipment: ["aucun"], equipmentProfiles: ["terrain", "salle"] }
+    ]
+  },
+
+  "mb-rotational-throw": {
+    name: "Lancer rotatif (medicine ball)",
+    category: "puissance",
+    patterns: ["rotation"],
+    muscles: ["Obliques", "Core", "Hanches", "Épaules"],
+    primaryMuscle: "Puissance rotationnelle",
+    equipment: ["medecine-ball"],
+    equipmentProfiles: ["salle", "maison-halteres", "terrain"],
+    level: "intermediaire",
+    feel: "Tu projettes la balle contre un mur en pivotant hanches et tronc, comme une passe rugby puissante ou un shoot. Transfert de force par la rotation — essentiel au contact et à la passe.",
+    cues: ["De profil face au mur, pieds largeur d'épaules", "Arme en rotation côté opposé au mur", "Pivote hanches puis tronc, projette la balle fort", "Le mouvement part des hanches, pas des bras", "Rattrape et enchaîne, ou reset selon l'intensité"],
+    tempo: "Explosif",
+    sets: "3", reps: "8/côté", rest: 90,
+    baseWeight: 4, progressionRate: 1,
+    kneeImpact: "faible",
+    osgoodNote: "",
+    videoUrl: "",
+    athleticQualities: ["puissance", "agilite"],
+    variants: [
+      { name: "Lancer sans mur (projection au sol/partenaire)", equipment: ["medecine-ball"], equipmentProfiles: ["terrain", "maison-halteres"] },
+      { name: "Chop avec bande élastique (si pas de ballon)", equipment: ["bande"], equipmentProfiles: ["salle", "maison-halteres"] }
+    ]
+  },
+
+  "sled-push": {
+    name: "Poussée de traîneau (sled push)",
+    category: "athletisme",
+    patterns: ["sprint"],
+    muscles: ["Quadriceps", "Fessiers", "Mollets", "Core"],
+    primaryMuscle: "Accélération & puissance horizontale",
+    equipment: ["machine"],
+    equipmentProfiles: ["salle", "terrain"],
+    level: "intermediaire",
+    feel: "Tu pousses un traîneau chargé sur 10-20m. Reproduit exactement l'angle du corps en accélération / poussée en mêlée. Faible impact articulaire, haute intensité.",
+    cues: ["Bras tendus, corps incliné vers l'avant (ligne tête-talons)", "Pousse par grandes foulées puissantes", "Extension complète de la hanche à chaque pas", "Regard au sol devant toi, gainage constant", "Charge modérée pour rester explosif"],
+    tempo: "Explosif",
+    sets: "4", reps: "15-20m", rest: 150,
+    baseWeight: 20, progressionRate: 5,
+    kneeImpact: "faible",
+    osgoodNote: "Excellent choix avec un genou sensible : peu d'impact, pas de phase excentrique traumatisante. Alternative idéale aux sauts les jours de gêne.",
+    videoUrl: "",
+    athleticQualities: ["acceleration", "puissance", "force-max"],
+    variants: [
+      { name: "Tirage de traîneau (marche arrière, quadriceps)", equipment: ["machine"], equipmentProfiles: ["salle", "terrain"] },
+      { name: "Sprint résisté avec bande (si pas de traîneau)", equipment: ["bande"], equipmentProfiles: ["terrain", "maison-halteres"] }
+    ]
   }
 
 };

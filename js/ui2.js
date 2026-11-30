@@ -166,13 +166,25 @@ function chronoView(v) {
   } else if (v === 'interval') {
     b.innerHTML = `<div class="card">
       <div class="input-label">Preset</div>
-      <div class="pattern-chips"><div class="pattern-chip active" onclick="intervalStart('tabata')">Tabata 20/10 ×8</div><div class="pattern-chip" onclick="intervalStart('emom')">EMOM 10'</div><div class="pattern-chip" onclick="intervalCustomUI()">Custom</div></div>
+      <div class="pattern-chips"><div class="pattern-chip active" ${a11y('Tabata')} onclick="intervalStart('tabata')">Tabata 20/10 ×8</div><div class="pattern-chip" ${a11y('EMOM 10 minutes')} onclick="intervalStart('emom')">EMOM 10'</div><div class="pattern-chip" ${a11y('Personnalisé')} onclick="intervalCustomUI()">Custom</div></div>
       <div id="interval-custom"></div>
-      <div id="interval-display" style="text-align:center;margin-top:14px"><div style="color:var(--text3);font-size:13px">Choisis un preset</div></div></div>`;
+      <div id="interval-phase" style="text-align:center;margin-top:14px;font-size:12px;text-transform:uppercase;letter-spacing:1px;color:var(--text3)">Choisis un preset</div>
+      <div id="interval-time" style="text-align:center;font-family:var(--font-display);font-size:60px;color:var(--text)"></div>
+      <div id="interval-ctl" class="timer-controls" style="display:none">
+        ${ctlBtn('iv-play', ICON.pause, 'Pause', 'toggleIntervalPause()', 'tctl-primary')}
+        ${ctlBtn('iv-next', ICON.next, 'Passer', 'IntervalTimer.skip()')}
+        ${ctlBtn('iv-stop', ICON.stop, 'Stop', 'stopInterval()', 'tctl-danger')}
+      </div></div>`;
   } else if (v === 'hold') {
     b.innerHTML = `<div class="card"><div class="input-label">Minuteur d'étirement (séquence)</div>
-      <div class="pattern-chips"><div class="pattern-chip" onclick="holdQuick(30)">30s ×4</div><div class="pattern-chip" onclick="holdQuick(45)">45s ×4</div><div class="pattern-chip" onclick="holdQuick(60)">60s ×4</div></div>
-      <div id="hold-display" style="text-align:center;margin-top:14px"><div style="color:var(--text3);font-size:13px">Choisis une durée</div></div></div>`;
+      <div class="pattern-chips"><div class="pattern-chip" ${a11y('30 secondes fois 4')} onclick="holdQuick(30)">30s ×4</div><div class="pattern-chip" ${a11y('45 secondes fois 4')} onclick="holdQuick(45)">45s ×4</div><div class="pattern-chip" ${a11y('60 secondes fois 4')} onclick="holdQuick(60)">60s ×4</div></div>
+      <div id="hold-step" style="text-align:center;margin-top:14px;font-size:13px;color:var(--text2)">Choisis une durée</div>
+      <div id="hold-time" style="text-align:center;font-family:var(--font-display);font-size:60px;color:var(--accent)"></div>
+      <div id="hold-ctl" class="timer-controls" style="display:none">
+        ${ctlBtn('hd-play', ICON.pause, 'Pause', 'toggleHoldPause()', 'tctl-primary')}
+        ${ctlBtn('hd-next', ICON.next, 'Suivant', 'HoldTimer.skip()')}
+        ${ctlBtn('hd-stop', ICON.stop, 'Stop', "HoldTimer.stop();chronoView(&quot;hold&quot;)", 'tctl-danger')}
+      </div></div>`;
   } else if (v === 'rest') {
     b.innerHTML = `<div class="card"><div class="input-label">Minuteur de repos</div>
       <div class="pattern-chips">${[30, 45, 60, 90, 120, 180].map(s => `<div class="pattern-chip" onclick="quickRest(${s})">${s < 60 ? s + 's' : s / 60 + 'm'}</div>`).join('')}</div>
@@ -188,21 +200,26 @@ function intervalStart(type) {
   if (type === 'tabata') blocks = IntervalPresets.tabata();
   else if (type === 'emom') blocks = IntervalPresets.emom();
   else blocks = IntervalPresets.custom(+document.getElementById('iv-work').value, +document.getElementById('iv-rest').value, +document.getElementById('iv-rounds').value);
-  const disp = document.getElementById('interval-display');
+  const phase = document.getElementById('interval-phase'), time = document.getElementById('interval-time'), ctl = document.getElementById('interval-ctl');
+  if (ctl) ctl.style.display = 'flex';
   IntervalTimer.start(blocks, {
-    onPhase: (b, i, total) => { if (disp) disp.dataset.phase = b.label; },
-    onTick: (rem, b) => { if (disp) disp.innerHTML = `<div style="font-size:12px;color:${b.type === 'work' ? 'var(--accent)' : b.type === 'rest' ? 'var(--gold)' : 'var(--text2)'};text-transform:uppercase;letter-spacing:1px">${esc(b.label)}</div><div style="font-family:var(--font-display);font-size:60px;color:${b.type === 'work' ? 'var(--accent)' : 'var(--text)'}">${fmtClock(rem)}</div><button class="btn btn-outline btn-sm" onclick="IntervalTimer.skip()">Passer</button> <button class="btn btn-ghost btn-sm" onclick="IntervalTimer.stop();document.getElementById('interval-display').innerHTML='<div style=color:var(--text3)>Arrêté</div>'">Stop</button>`; },
-    onDone: () => { if (disp) disp.innerHTML = '<div style="color:var(--accent);font-size:18px">Terminé ! 🎉</div>'; haptic('success'); }
+    onPhase: (b) => { if (phase) { phase.textContent = b.label; phase.style.color = b.type === 'work' ? 'var(--accent)' : b.type === 'rest' ? 'var(--gold)' : 'var(--text3)'; } },
+    onTick: (rem, b) => { if (time) { time.textContent = fmtClock(rem); time.style.color = b.type === 'work' ? 'var(--accent)' : 'var(--text)'; } },
+    onDone: () => { if (phase) phase.textContent = 'Terminé ! 🎉'; if (time) time.textContent = ''; if (ctl) ctl.style.display = 'none'; haptic('success'); }
   });
 }
+function toggleIntervalPause() { const p = IntervalTimer.paused ? (IntervalTimer.resume(), false) : (IntervalTimer.pause(), true); const btn = document.getElementById('iv-play'); if (btn) { btn.innerHTML = p ? ICON.play : ICON.pause; } haptic(); }
+function stopInterval() { IntervalTimer.stop(); const ctl = document.getElementById('interval-ctl'); if (ctl) ctl.style.display = 'none'; const phase = document.getElementById('interval-phase'); if (phase) phase.textContent = 'Arrêté'; const time = document.getElementById('interval-time'); if (time) time.textContent = ''; }
 function holdQuick(sec) {
   const steps = Array.from({ length: 4 }, (_, i) => ({ label: `Position ${i + 1}/4`, sec }));
-  const disp = document.getElementById('hold-display');
+  const step = document.getElementById('hold-step'), time = document.getElementById('hold-time'), ctl = document.getElementById('hold-ctl');
+  if (ctl) ctl.style.display = 'flex';
   HoldTimer.start(steps, {
-    onTick: (rem, st) => { if (disp) disp.innerHTML = `<div style="font-size:13px;color:var(--text2)">${esc(st.label)}</div><div style="font-family:var(--font-display);font-size:60px;color:var(--accent)">${fmtClock(rem)}</div><button class="btn btn-outline btn-sm" onclick="HoldTimer.skip()">Suivant</button>`; },
-    onDone: () => { if (disp) disp.innerHTML = '<div style="color:var(--accent);font-size:18px">Séquence finie ! 🧘</div>'; haptic('success'); }
+    onTick: (rem, st) => { if (step) step.textContent = st.label; if (time) time.textContent = fmtClock(rem); },
+    onDone: () => { if (step) step.textContent = 'Séquence finie ! 🧘'; if (time) time.textContent = ''; if (ctl) ctl.style.display = 'none'; haptic('success'); }
   });
 }
+function toggleHoldPause() { const p = HoldTimer.toggle(); const btn = document.getElementById('hd-play'); if (btn) btn.innerHTML = p ? ICON.play : ICON.pause; haptic(); }
 
 /* ===== TRAIN HUB (page centrale "Entraîner") ===== */
 function renderTrain() {
@@ -249,7 +266,7 @@ function renderPRs() {
     const m = ex.primaryMuscle;
     (byMuscle[m] = byMuscle[m] || []).push({ key, pr, ex });
   }
-  let html = `<div class="page-header"><div class="page-title">RECORDS</div><div class="page-sub">Force par exercice & matériel · qualités athlétiques</div></div><div class="px">
+  let html = pageHeader('RECORDS', 'Force par exercice & matériel · qualités athlétiques', { back: true }) + `<div class="px">
   <button class="btn btn-primary btn-full fade-up" style="margin-bottom:10px" onclick="showAddForcePR()">+ Enregistrer un record de force</button>`;
 
   if (!Object.keys(byMuscle).length) html += `<div class="empty-state"><span class="emoji">🏆</span><p>Tes records apparaîtront ici automatiquement après tes séances, ou ajoute-les manuellement.</p></div>`;
@@ -264,19 +281,20 @@ function renderPRs() {
     });
   }
 
-  html += `<div class="section-label" style="margin-top:18px">Qualités athlétiques</div>`;
-  const tests = [
-    { id: 'vertical', label: 'Détente verticale', unit: 'cm', icon: '🦘', better: 'high' },
-    { id: 'broad', label: 'Saut en longueur', unit: 'cm', icon: '➡️', better: 'high' },
-    { id: 'sprint10', label: 'Sprint 10m', unit: 's', icon: '🚀', better: 'low' },
-    { id: 'sprint20', label: 'Sprint 20m', unit: 's', icon: '⚡', better: 'low' },
-    { id: 'sprint40', label: 'Sprint 40m', unit: 's', icon: '💨', better: 'low' },
-    { id: 'agility5105', label: 'Agilité 5-10-5', unit: 's', icon: '🔀', better: 'low' },
-    { id: 'sitreach', label: 'Souplesse (sit & reach)', unit: 'cm', icon: '🧘', better: 'high' }
-  ];
-  html += tests.map(t => { const pr = athPRs[t.id]; return `<div class="card-sm card-interactive" onclick="showAddAthleticPR('${t.id}','${esc(t.label)}','${t.unit}')">
-    <div style="display:flex;justify-content:space-between;align-items:center"><div><span style="font-size:16px">${t.icon}</span> <span style="font-size:13px;font-weight:500">${t.label}</span></div>
-    <div style="font-family:var(--font-display);font-size:20px;color:${pr ? 'var(--accent)' : 'var(--text3)'}">${pr ? pr.value + ' ' + t.unit : '— ajouter'}</div></div></div>`; }).join('');
+  // regroupe les tests par famille pour une UI plus lisible
+  const groups = {
+    'Détente & explosivité': ['vertical', 'broad', 'standingReach'],
+    'Vitesse': ['sprint10', 'sprint20', 'sprint40', 'sprint30'],
+    'Agilité': ['agility5105', 'ttest', 'illinois'],
+    'Endurance & capacité': ['cooper', 'yoyo', 'maxPullups', 'plankHold'],
+    'Souplesse': ['sitreach', 'shoulderMob']
+  };
+  for (const [grp, ids] of Object.entries(groups)) {
+    html += `<div class="section-label" style="margin-top:18px">${grp}</div>`;
+    html += ids.map(id => { const t = ATH_TESTS[id]; if (!t) return ''; const pr = athPRs[id]; return `<div class="card-sm card-interactive" ${a11y(t.label)} onclick="showAddAthleticPR('${id}','${esc(t.label)}','${t.unit}')">
+      <div style="display:flex;justify-content:space-between;align-items:center"><div><span style="font-size:16px" aria-hidden="true">${t.icon}</span> <span style="font-size:13px;font-weight:500">${esc(t.label)}</span></div>
+      <div style="font-family:var(--font-display);font-size:20px;color:${pr ? 'var(--accent)' : 'var(--text3)'}">${pr ? pr.value + ' ' + t.unit : '— ajouter'}</div></div></div>`; }).join('');
+  }
   html += `</div>`;
   document.getElementById('page-prs').innerHTML = html;
 }
@@ -312,23 +330,35 @@ function showPRHistory(exId, eq) {
 /* ===== ATHLÉTISME ===== */
 function renderAthletics() {
   const athEx = Object.keys(EXERCISE_DB).filter(id => ['athletisme', 'pliometrie', 'puissance'].includes(EXERCISE_DB[id].category));
-  document.getElementById('page-athletics').innerHTML = `<div class="page-header"><div class="page-title">ATHLÉTISME</div><div class="page-sub">Vitesse · détente · agilité — mentalité basket/NFL</div></div>
+  // regroupe par qualité athlétique dominante
+  const quals = { acceleration: [], vitesse: [], detente: [], agilite: [], puissance: [] };
+  athEx.forEach(id => { const q = (EXERCISE_DB[id].athleticQualities || [])[0]; if (quals[q]) quals[q].push(id); else (quals.puissance.push(id)); });
+  const athPRs = Storage.getAthleticPRs();
+  // mini-résumé des projections pour les qualités suivies
+  const projCards = Object.keys(athPRs).map(id => { const pr = Coach.projectAthletic(id, 8); if (!pr || pr.points < 3 || pr.r2 < 0.5) return ''; const lower = typeof ATH_TESTS !== 'undefined' && ATH_TESTS[id] && ATH_TESTS[id].better === 'low'; const improving = lower ? pr.perWeek < 0 : pr.perWeek > 0; if (!improving) return ''; return `<div class="card-sm" style="display:flex;justify-content:space-between;align-items:center"><span style="font-size:12px">${esc((ATH_TESTS[id] || {}).label || id)}</span><span style="font-size:12px;color:var(--accent)">🎯 ${pr.projected} ${esc(pr.unit)} <span style="color:var(--text3)">+8 sem.</span></span></div>`; }).filter(Boolean).join('');
+  let html = pageHeader('ATHLÉTISME', 'Vitesse · détente · agilité — mentalité basket/NFL', { back: true, fallback: 'train' }) + `
   <div class="px">
   <div class="ai-insight fade-up"><div class="ai-insight-header"><div class="ai-pulse"></div><span class="ai-title">⚡ Devenir explosif</span></div>
     <div class="ai-text">Le combo gagnant façon athlète US : force max (squat/soulevé) + pliométrie (sauts) + sprints courts + agilité. La force se transfère en vitesse (Wisloff 2004). Avec l'Osgood-Schlatter : atterrissages amortis, volume modéré, progression guidée par la douleur (≤3/10).</div></div>
-  <button class="btn btn-primary btn-full fade-up" style="margin-bottom:10px" onclick="nav('prs')">🏆 Enregistrer un test (détente, sprint, agilité)</button>
-  <div class="section-label">Exercices d'explosivité</div>
-  ${athEx.map(id => { const ex = EXERCISE_DB[id]; return `<div class="card card-interactive fade-up" onclick="haptic();showExDetail('${id}')">
-    <div style="display:flex;justify-content:space-between;align-items:center"><div><div style="font-size:14px;font-weight:500">${esc(ex.name)}</div>
-    <div class="muscle-list" style="margin:4px 0 0">${(ex.athleticQualities || []).slice(0, 3).map(q => `<span class="muscle-tag muscle-primary">${esc(ATHLETIC_QUALITIES[q]?.label || q)}</span>`).join('')}</div></div>
-    ${ex.kneeImpact === 'eleve' ? '<span class="badge badge-orange">genou ⚠️</span>' : ''}</div></div>`; }).join('')}
-  </div>`;
+  <div class="stats-row stats-2 fade-up"><button class="btn btn-primary" onclick="nav('prs')">🏆 Faire un test</button><button class="btn btn-outline" onclick="statsTab='athletics';nav('stats')">📈 Mes courbes</button></div>
+  ${projCards ? `<div class="section-label">🎯 Projections (tendance actuelle)</div>${projCards}` : ''}`;
+  const qlabel = { acceleration: 'Accélération (0-10m)', vitesse: 'Vitesse de pointe', detente: 'Détente', agilite: 'Agilité', puissance: 'Puissance' };
+  for (const [q, ids] of Object.entries(quals)) {
+    if (!ids.length) continue;
+    html += `<div class="section-label">${ATHLETIC_QUALITIES[q]?.icon || '⚡'} ${qlabel[q] || q}</div>`;
+    html += ids.map(id => { const ex = EXERCISE_DB[id]; return `<div class="card-sm card-interactive fade-up" ${a11y(ex.name)} onclick="haptic();showExDetail('${id}')">
+      <div style="display:flex;justify-content:space-between;align-items:center"><div style="flex:1"><div style="font-size:13px;font-weight:500">${esc(ex.name)}</div>
+      <div style="font-size:10px;color:var(--text3)">${esc(ex.sets)}×${esc(ex.reps)} · ${esc(ex.primaryMuscle)}</div></div>
+      ${ex.kneeImpact === 'eleve' ? '<span class="badge badge-orange" style="font-size:9px">genou ⚠️</span>' : ''}</div></div>`; }).join('');
+  }
+  html += `</div>`;
+  document.getElementById('page-athletics').innerHTML = html;
 }
 
 /* ===== MOBILITÉ ===== */
 function renderMobility() {
   const streak = Storage.getRoutineStreak('mobility');
-  document.getElementById('page-mobility').innerHTML = `<div class="page-header"><div class="page-title">MOBILITÉ</div><div class="page-sub">Souplesse & amplitude</div></div>
+  document.getElementById('page-mobility').innerHTML = pageHeader('MOBILITÉ', 'Souplesse & amplitude', { back: true, fallback: 'train' }) + `
   <div class="px">${streak > 0 ? `<div class="card-sm" style="text-align:center;color:var(--accent)">🔥 ${streak} jours d'affilée</div>` : ''}
   ${Object.entries(MOBILITY_ROUTINES).map(([k, r]) => `<div class="card card-interactive fade-up" onclick="haptic();startRoutine('mobility','${k}')">
     <div style="font-size:15px;font-weight:600">${esc(r.label)}</div><div style="font-size:11px;color:var(--text3);margin-top:3px">${esc(r.desc)}</div>
@@ -340,7 +370,7 @@ function renderMobility() {
 function renderPosture() {
   const r = POSTURE_ROUTINE;
   const renderList = (ids, tag) => ids.map(id => { const ex = EXERCISE_DB[id]; if (!ex) return ''; return `<div class="card-sm card-interactive" onclick="showExDetail('${id}')"><div style="display:flex;justify-content:space-between"><span style="font-size:13px;font-weight:500">${esc(ex.name)}</span><span class="badge ${tag === 'r' ? 'badge-green' : 'badge-blue'}">${tag === 'r' ? 'renforcer' : 'étirer'}</span></div></div>`; }).join('');
-  document.getElementById('page-posture').innerHTML = `<div class="page-header"><div class="page-title">POSTURE</div><div class="page-sub">${esc(r.desc)}</div></div>
+  document.getElementById('page-posture').innerHTML = pageHeader('POSTURE', r.desc, { back: true, fallback: 'train' }) + `
   <div class="px">
   <div class="feel-box fade-up"><div class="feel-label">Principe</div><p>${esc(r.principle)}</p></div>
   <button class="btn btn-primary btn-full fade-up" style="margin:10px 0" onclick="startRoutine('posture','full')">▶ Routine guidée (~12 min)</button>
@@ -352,13 +382,41 @@ function renderPosture() {
 
 /* ===== PRÉVENTION ===== */
 function renderPrevention() {
-  document.getElementById('page-prevention').innerHTML = `<div class="page-header"><div class="page-title">PRÉVENTION</div><div class="page-sub">Longévité : genou, chevilles, poignets, cou</div></div>
+  document.getElementById('page-prevention').innerHTML = pageHeader('PRÉVENTION', 'Longévité : genou, chevilles, poignets, cou', { back: true, fallback: 'train' }) + `
   <div class="px">${Object.entries(PREVENTION_ROUTINES).map(([k, r]) => `<div class="card fade-up">
     <div style="font-size:15px;font-weight:600">${esc(r.label)}</div><div style="font-size:11px;color:var(--text3);margin-top:3px">${esc(r.desc)}</div>
     ${r.protocol ? `<div class="feel-box" style="margin-top:8px"><div class="feel-label">Protocole</div>${r.protocol.map(p => `<p style="margin:3px 0">• ${esc(p)}</p>`).join('')}</div>` : ''}
     <div class="muscle-list" style="margin-top:8px">${r.items.map(id => `<span class="muscle-tag card-interactive" onclick="showExDetail('${id}')">${esc(EXERCISE_DB[id]?.name || id)}</span>`).join('')}</div>
     <button class="btn btn-outline btn-full btn-sm" style="margin-top:8px" onclick="startRoutine('prevention','${k}')">▶ Démarrer</button>
     ${r.source ? `<div style="font-size:9px;color:var(--text3);margin-top:8px">📚 ${esc(r.source)}</div>` : ''}</div>`).join('')}</div>`;
+}
+
+/* ===== HELPERS LECTEUR DE MINUTEUR (UI ergonomique partagée) =====
+   SVG d'icônes + anneau de progression + barre de boutons ronds.
+   Les contrôles sont construits UNE fois ; seuls le texte et l'anneau bougent. */
+const ICON = {
+  play: '<svg viewBox="0 0 24 24"><polygon points="6 4 20 12 6 20 6 4"/></svg>',
+  pause: '<svg viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>',
+  next: '<svg viewBox="0 0 24 24" fill="none"><polygon points="5 4 15 12 5 20 5 4" fill="currentColor" stroke="none"/><line x1="19" y1="5" x2="19" y2="19"/></svg>',
+  stop: '<svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>',
+  info: '<svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9"/><line x1="12" y1="11" x2="12" y2="16"/><circle cx="12" cy="8" r="0.6" fill="currentColor"/></svg>',
+  add: '<svg viewBox="0 0 24 24" fill="none"><line x1="12" y1="6" x2="12" y2="18"/><line x1="6" y1="12" x2="18" y2="12"/></svg>'
+};
+function ctlBtn(id, icon, label, onclick, cls = '') {
+  return `<div class="tctl-wrap"><button id="${id}" class="tctl ${cls}" aria-label="${esc(label)}" onclick="${onclick}">${icon}</button><div class="tctl-label">${esc(label)}</div></div>`;
+}
+function ringSVG(id) {
+  const r = 86, c = 2 * Math.PI * r;
+  return `<div class="timer-ring"><svg width="200" height="200" viewBox="0 0 200 200">
+    <circle cx="100" cy="100" r="${r}" stroke="rgba(255,255,255,.07)" stroke-width="10" fill="none"/>
+    <circle id="${id}-arc" cx="100" cy="100" r="${r}" stroke="var(--accent)" stroke-width="10" fill="none" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="0" style="transition:stroke-dashoffset .25s linear"/>
+  </svg><div class="timer-ring-txt"><div id="${id}-step" style="font-size:12px;color:var(--text2);max-width:150px;text-align:center">—</div><div id="${id}-time" style="font-family:var(--font-display);font-size:48px;color:var(--text);line-height:1;margin-top:2px">--</div><div id="${id}-count" style="font-size:10px;color:var(--text3);margin-top:2px"></div></div></div>`;
+}
+function setRing(id, rem, total) {
+  const arc = document.getElementById(id + '-arc'); if (!arc) return;
+  const r = 86, c = 2 * Math.PI * r;
+  const frac = total > 0 ? Math.max(0, Math.min(1, rem / total)) : 0;
+  arc.style.strokeDashoffset = (c * (1 - frac)).toFixed(1);
 }
 
 /* ===== ROUTINE PLAYER (mobilité/posture/prévention via HoldTimer) ===== */
@@ -370,17 +428,43 @@ function startRoutine(type, id) {
   if (!items.length) return;
   const steps = [];
   items.forEach(it => { const n = it.sides > 1 ? it.sides : 1; for (let s = 0; s < n; s++) steps.push({ label: it.label + (it.sides > 1 ? (s === 0 ? ' (côté 1)' : ' (côté 2)') : '') + (it.reps ? ' · ' + it.reps : ''), sec: it.sec, exId: it.exId }); });
-  openSheet('generic-sheet', `<div class="sheet-handle"></div><div class="sheet-title">Routine guidée</div><div id="routine-body" style="text-align:center"></div>`);
+  // Contrôles STATIQUES construits une seule fois (pas de re-render = pas de tap perdu).
+  // Anneau de progression + boutons ronds : pause/reprise, suivant, technique, arrêt.
+  openSheet('generic-sheet', `<div class="sheet-handle"></div><div class="sheet-title">Routine guidée</div>
+    <div id="routine-body" style="text-align:center">
+      ${ringSVG('rt')}
+      <div class="timer-controls">
+        ${ctlBtn('rt-tech', ICON.info, 'Technique', 'showRoutineTech()')}
+        ${ctlBtn('rt-play', ICON.pause, 'Pause', 'toggleRoutinePause()', 'tctl-primary')}
+        ${ctlBtn('rt-next', ICON.next, 'Suivant', 'HoldTimer.skip()')}
+        ${ctlBtn('rt-stop', ICON.stop, 'Arrêter', "HoldTimer.stop();closeSheet('generic-sheet')", 'tctl-danger')}
+      </div>
+    </div>`);
   const body = document.getElementById('routine-body');
+  window._routineCurEx = steps[0] ? steps[0].exId : null;
   HoldTimer.start(steps, {
-    onTick: (rem, st, i, total) => { if (body) body.innerHTML = `<div style="font-size:12px;color:var(--text3)">${i + 1}/${total}</div><div style="font-size:16px;font-weight:600;margin:6px 0">${esc(st.label)}</div><div style="font-family:var(--font-display);font-size:64px;color:var(--accent)">${fmtClock(rem)}</div><div style="display:flex;gap:8px;margin-top:10px"><button class="btn btn-outline btn-sm" style="flex:1" onclick="HoldTimer.skip()">Suivant ›</button><button class="btn btn-ghost btn-sm" onclick="HoldTimer.stop();closeSheet('generic-sheet')">Arrêter</button></div><button class="btn btn-ghost btn-sm" style="margin-top:4px;color:var(--text3)" onclick="showExDetail('${st.exId}')">Voir la technique</button>`; },
+    onTick: (rem, st, i, total) => {
+      const et = document.getElementById('rt-time'), es = document.getElementById('rt-step'), ec = document.getElementById('rt-count');
+      if (et) et.textContent = fmtClock(rem); if (es) es.textContent = st.label; if (ec) ec.textContent = (i + 1) + ' / ' + total;
+      setRing('rt', rem, st.sec); window._routineCurEx = st.exId;
+    },
     onDone: () => { if (body) body.innerHTML = `<div style="font-size:48px">🎉</div><div style="font-size:16px;margin:8px 0">Routine terminée !</div><button class="btn btn-primary btn-full" onclick="closeSheet('generic-sheet')">Fermer</button>`; Storage.logRoutine(type, id); haptic('success'); }
   });
 }
+function _setPauseBtn(id, paused) {
+  const btn = document.getElementById(id); if (!btn) return;
+  btn.innerHTML = paused ? ICON.play : ICON.pause;
+  btn.setAttribute('aria-label', paused ? 'Reprendre' : 'Pause');
+  const lbl = btn.parentElement && btn.parentElement.querySelector && btn.parentElement.querySelector('.tctl-label');
+  if (lbl) lbl.textContent = paused ? 'Reprendre' : 'Pause';
+}
+function toggleRoutinePause() { _setPauseBtn('rt-play', HoldTimer.toggle()); haptic(); }
+// Ouvre la fiche technique de l'exercice en cours ; met la routine en pause pendant la lecture
+function showRoutineTech() { if (window._routineCurEx) { if (!HoldTimer.paused) toggleRoutinePause(); showExDetail(window._routineCurEx); } }
 
 /* ===== MÉDITATION ===== */
 function renderMeditation() {
-  document.getElementById('page-meditation').innerHTML = `<div class="page-header"><div class="page-title">MÉDITATION</div><div class="page-sub">Respiration & mental — récup et focus</div></div>
+  document.getElementById('page-meditation').innerHTML = pageHeader('MÉDITATION', 'Respiration & mental — récup et focus', { back: true, fallback: 'train' }) + `
   <div class="px">${MEDITATION.sessions.map(m => `<div class="card card-interactive fade-up" onclick="haptic();startMeditation('${m.id}')">
     <div style="font-size:15px;font-weight:600">${esc(m.label)}</div><div style="font-size:11px;color:var(--text3);margin-top:3px">${esc(m.desc)}</div>
     <div style="font-size:11px;color:var(--accent);margin-top:8px">▶ Démarrer</div></div>`).join('')}
@@ -392,12 +476,23 @@ function startMeditation(id) {
   for (let r = 0; r < m.rounds; r++) m.pattern.forEach(p => steps.push({ label: p.phase, sec: p.sec }));
   openSheet('generic-sheet', `<div class="sheet-handle"></div><div class="sheet-title">${esc(m.label)}</div>
     ${m.guided ? `<div class="feel-box">${m.guided.map(g => `<p style="margin:3px 0">• ${esc(g)}</p>`).join('')}</div>` : ''}
-    <div id="med-body" style="text-align:center;margin-top:10px"></div>`);
+    <div id="med-body" style="text-align:center;margin-top:10px">
+      ${ringSVG('md')}
+      <div class="timer-controls">
+        ${ctlBtn('md-play', ICON.pause, 'Pause', 'toggleMedPause()', 'tctl-primary')}
+        ${ctlBtn('md-stop', ICON.stop, 'Arrêter', "HoldTimer.stop();closeSheet('generic-sheet')", 'tctl-danger')}
+      </div>
+    </div>`);
   const body = document.getElementById('med-body');
   HoldTimer.start(steps, {
-    onTick: (rem, st, i, total) => { if (body) body.innerHTML = `<div style="font-size:13px;color:var(--text3)">${i + 1}/${total}</div><div style="font-size:22px;font-weight:600;margin:10px 0;color:var(--accent)">${esc(st.label)}</div><div style="font-family:var(--font-display);font-size:72px;color:var(--text)">${Math.ceil(rem)}</div><button class="btn btn-ghost btn-sm" style="margin-top:10px" onclick="HoldTimer.stop();closeSheet('generic-sheet')">Arrêter</button>`; },
+    onTick: (rem, st, i, total) => {
+      const et = document.getElementById('md-time'), es = document.getElementById('md-step'), ec = document.getElementById('md-count');
+      if (et) et.textContent = Math.ceil(rem); if (es) es.textContent = st.label; if (ec) ec.textContent = (i + 1) + ' / ' + total;
+      setRing('md', rem, st.sec);
+    },
     onDone: () => { if (body) body.innerHTML = `<div style="font-size:40px">🧘</div><div style="margin:8px 0">Terminé. Respire.</div><button class="btn btn-primary btn-full" onclick="closeSheet('generic-sheet')">Fermer</button>`; Storage.logRoutine('meditation', id); haptic('success'); }
   });
 }
+function toggleMedPause() { _setPauseBtn('md-play', HoldTimer.toggle()); haptic(); }
 
 /* placeholder: stats / nutrition / profile / exDetail / deezer dans ui3.js */

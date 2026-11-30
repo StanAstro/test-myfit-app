@@ -248,3 +248,45 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
 :focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:6px}
 .btn:focus-visible,.pattern-chip:focus-visible,.card-interactive:focus-visible,.week-day:focus-visible,.fatigue-dot:focus-visible,.series-done-btn:focus-visible,.nav-item:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 @media (prefers-reduced-motion: reduce){*{animation-duration:.001ms !important;transition-duration:.001ms !important}}
+
+
+/* ===== BARRE DE CONTRÔLE TIMER (boutons ronds ergonomiques) ===== */
+.timer-controls{display:flex;gap:12px;justify-content:center;align-items:center;margin-top:16px}
+.tctl{width:56px;height:56px;border-radius:50%;border:none;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:transform .12s,background .15s;background:var(--surface2);color:var(--text);border:.5px solid var(--border2)}
+.tctl svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.tctl:active{transform:scale(.9)}
+.tctl-primary{width:68px;height:68px;background:var(--accent);color:#fff;border:none;box-shadow:0 4px 16px var(--accent-glow)}
+.tctl-primary svg{width:28px;height:28px;fill:currentColor;stroke:none}
+.tctl-danger{color:var(--red);border-color:rgba(240,80,80,.3)}
+.tctl-label{font-size:9px;color:var(--text3);margin-top:4px;text-align:center}
+.tctl-wrap{display:flex;flex-direction:column;align-items:center}
+.timer-ring{position:relative;width:200px;height:200px;margin:8px auto}
+.timer-ring svg{transform:rotate(-90deg)}
+.timer-ring-txt{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+
+
+/* ===== BOUTON RETOUR ERGONOMIQUE ===== */
+.btn-back{display:inline-flex;align-items:center;gap:4px;background:var(--surface2);border:.5px solid var(--border2);color:var(--text2);font-family:var(--font);font-size:12px;font-weight:500;padding:6px 12px 6px 8px;border-radius:99px;cursor:pointer;transition:all .14s}
+.btn-back:active{transform:scale(.96);background:var(--surface3);color:var(--text)}
+.btn-back svg{width:15px;height:15px}
+.btn-back:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+
+
+/* ===== POLISH PROGRAMME / CALENDRIER ===== */
+.week-strip{gap:5px}
+.week-day{padding:9px 2px;transition:transform .14s,border-color .14s,background .14s}
+.week-day.today{transform:scale(1.04)}
+.week-day.rest{opacity:.75}
+.ex-num{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:7px;background:var(--surface3);color:var(--text2);font-size:11px;font-weight:700;flex-shrink:0;font-family:var(--font-display)}
+.ex-row-head{display:flex;align-items:center;gap:10px}
+
+/* ===== POLISH STATS ===== */
+.stats-tabs{position:sticky;top:0;z-index:20;background:var(--bg)}
+.stat-box .stat-val{transition:color .2s}
+.pred-card .pred-weight{font-size:30px}
+
+/* ===== CARTES PLUS LISIBLES ===== */
+.card-interactive{position:relative}
+.card-interactive::after{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;transition:background .14s}
+.card-interactive:active::after{background:rgba(255,255,255,.03)}
+.chip-done{background:var(--accent-dim);color:var(--accent);border:.5px solid rgba(15,186,130,.3);border-radius:99px;font-size:9px;font-weight:700;padding:2px 7px}

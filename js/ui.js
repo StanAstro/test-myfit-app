@@ -46,9 +46,17 @@ function closeSheet(id) {
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && _openSheetId) closeSheet(_openSheetId); });
 
 /* ===== NAVIGATION ===== */
-const PAGES = ['home', 'program', 'train', 'stats', 'more'];
-function nav(page) {
+const PAGES = ['home', 'program', 'train', 'stats', 'more'];      // onglets de la barre
+const NAV_HOME = { home: 1, program: 1, train: 1, stats: 1, more: 1 };
+let navStack = [];                                                 // pile pour le retour ergonomique
+function nav(page, opts = {}) {
   if (page !== 'session') { AnimController?.stopAll?.(); if (typeof stopSessionTimer === 'function') stopSessionTimer(); }
+  // empile la page quittée (sauf si on fait justement un "retour")
+  if (!opts.back && curPage && curPage !== page) {
+    if (NAV_HOME[page]) navStack = [];               // atterrir sur un onglet principal remet la pile à zéro
+    else if (navStack[navStack.length - 1] === page) navStack.pop();  // A→B→A : on déplie au lieu d'empiler
+    else { navStack.push(curPage); if (navStack.length > 20) navStack = navStack.slice(-20); }  // borne la pile
+  }
   document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
   document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
   const el = document.getElementById('page-' + page); if (el) el.classList.add('active');
@@ -60,6 +68,18 @@ function nav(page) {
     library: renderLibrary, history: renderHistory, tools: renderTools };
   if (R[page]) R[page]();
   window.scrollTo({ top: 0, behavior: 'instant' });
+}
+// Retour ergonomique : dépile, sinon retombe sur un onglet parent sensé
+function goBack(fallback = 'more') {
+  const prev = navStack.pop();
+  nav(prev || fallback, { back: true });
+}
+// En-tête de page standardisé avec bouton retour (sous-pages) ou titre simple (onglets)
+function pageHeader(title, sub, { back = false, fallback = 'more', action = '' } = {}) {
+  const backBtn = back ? `<button class="btn-back" aria-label="Revenir en arrière" onclick="haptic();goBack('${fallback}')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg> Retour</button>` : '';
+  return `<div class="page-header"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+    <div style="min-width:0">${back ? backBtn : ''}<div class="page-title" ${back ? 'style="margin-top:6px"' : ''}>${esc(title)}</div>${sub ? `<div class="page-sub">${esc(sub)}</div>` : ''}</div>
+    ${action}</div></div>`;
 }
 
 /* ===== HOME ===== */
@@ -212,7 +232,7 @@ function renderProgram() {
       const pred = Coach.predictSets(item.id);
       const predMax = pred.length ? Math.max(...pred.map(s => s.weight || 0)) : 0;
       html += `<div class="card card-interactive fade-up" ${a11y(resolved.name)} style="animation-delay:${.04 * i}s" onclick="haptic();showExDetail('${item.id}')">
-        <div style="font-size:9px;color:var(--text3);text-transform:uppercase;letter-spacing:.6px;margin-bottom:3px">${esc(item.slotLabel)}</div>
+        <div class="ex-row-head" style="margin-bottom:3px"><span class="ex-num">${i + 1}</span><span style="font-size:9px;color:var(--text3);text-transform:uppercase;letter-spacing:.6px">${esc(item.slotLabel)}</span></div>
         <div style="display:flex;justify-content:space-between;align-items:flex-start">
           <div style="flex:1">
             <div style="font-size:14px;font-weight:500">${esc(resolved.name)} ${resolved.isVariant ? '<span class="badge badge-blue" style="font-size:9px">variante</span>' : ''}</div>
@@ -273,9 +293,7 @@ function renderLibrary() {
     if (q && !(ex.name.toLowerCase().includes(q) || (ex.muscles || []).join(' ').toLowerCase().includes(q) || (ex.primaryMuscle || '').toLowerCase().includes(q))) return false;
     return true;
   });
-  document.getElementById('page-library').innerHTML = `<div class="page-header"><div style="display:flex;justify-content:space-between;align-items:center">
-    <div class="page-title">BIBLIOTHÈQUE</div><button class="btn btn-ghost btn-sm" onclick="nav('program')" aria-label="Retour">← Retour</button></div>
-    <div class="page-sub">${Object.keys(EXERCISE_DB).length} exercices · ${list.length} affichés</div></div>
+  document.getElementById('page-library').innerHTML = pageHeader('BIBLIOTHÈQUE', `${Object.keys(EXERCISE_DB).length} exercices · ${list.length} affichés`, { back: true, fallback: 'program' }) + `
   <div class="px">
     <input class="input" type="search" placeholder="🔍 Rechercher (nom, muscle…)" value="${esc(libQuery)}" aria-label="Rechercher un exercice" oninput="libQuery=this.value;renderLibrary();" style="margin-bottom:8px">
     <div class="pattern-chips" role="group" aria-label="Filtrer par catégorie">${cats.map(c => `<div class="pattern-chip ${libCat === c ? 'active' : ''}" ${a11y(catLabel[c] || c)} aria-pressed="${libCat === c}" onclick="libCat='${c}';renderLibrary();">${catLabel[c] || c}</div>`).join('')}</div>

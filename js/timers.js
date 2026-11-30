@@ -85,9 +85,9 @@ const IntervalTimer = {
     if (rem <= 0) { this.idx++; this._beginBlock(); return; }
     this.raf = requestAnimationFrame(() => this._loop());
   },
-  pause() { if (this.paused || !this.raf) return; this.paused = true; this.remainingAtPause = this.endAt - Date.now(); if (this.raf) cancelAnimationFrame(this.raf); },
+  pause() { if (this.paused || !this.raf) return; this.paused = true; this.remainingAtPause = this.endAt - Date.now(); if (this.raf) cancelAnimationFrame(this.raf); this.raf = null; },
   resume() { if (!this.paused) return; this.paused = false; this.endAt = Date.now() + this.remainingAtPause; this._loop(); },
-  skip() { this.idx++; this._beginBlock(); },
+  skip() { this.paused = false; this.idx++; this._beginBlock(); },
   stop() { if (this.raf) cancelAnimationFrame(this.raf); this.raf = null; this.paused = false; },
   get active() { return !!this.raf || this.paused; }
 };
@@ -113,7 +113,7 @@ const IntervalPresets = {
 
 /* ---- HOLD TIMER (étirements / mobilité : séquence de maintiens) ---- */
 const HoldTimer = {
-  raf: null, steps: [], idx: 0, endAt: 0, onTick: null, onPhase: null, onDone: null,
+  raf: null, steps: [], idx: 0, endAt: 0, onTick: null, onPhase: null, onDone: null, paused: false, remainingAtPause: 0,
   // steps: [{label, sec}]
   start(steps, { onTick, onPhase, onDone } = {}) {
     this.stop(); this.steps = steps; this.idx = 0; this.onTick = onTick; this.onPhase = onPhase; this.onDone = onDone; this._begin();
@@ -127,14 +127,18 @@ const HoldTimer = {
     this._loop();
   },
   _loop() {
+    if (this.paused) return;
     const rem = Math.max(0, (this.endAt - Date.now()) / 1000);
     const st = this.steps[this.idx];
     if (this.onTick) this.onTick(rem, st, this.idx, this.steps.length);
     if (rem <= 0) { this.idx++; this._begin(); return; }
     this.raf = requestAnimationFrame(() => this._loop());
   },
-  skip() { this.idx++; this._begin(); },
-  stop() { if (this.raf) cancelAnimationFrame(this.raf); this.raf = null; }
+  pause() { if (this.paused || !this.raf) return; this.paused = true; this.remainingAtPause = this.endAt - Date.now(); if (this.raf) cancelAnimationFrame(this.raf); this.raf = null; },
+  resume() { if (!this.paused) return; this.paused = false; this.endAt = Date.now() + (this.remainingAtPause || 0); this._loop(); },
+  toggle() { this.paused ? this.resume() : this.pause(); return this.paused; },
+  skip() { this.paused = false; this.idx++; this._begin(); },
+  stop() { if (this.raf) cancelAnimationFrame(this.raf); this.raf = null; this.paused = false; }
 };
 
 function fmtClock(s) { s = Math.ceil(s); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); }

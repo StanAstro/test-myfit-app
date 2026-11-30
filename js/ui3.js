@@ -8,7 +8,7 @@ function renderStats() {
   const s = Storage.get();
   document.getElementById('page-stats').innerHTML = `<div class="page-header"><div class="page-title">STATS</div></div>
   <div class="stats-tabs" id="stats-tabs">
-    ${[['overview', 'Vue d\'ensemble'], ['exercises', 'Exercices'], ['muscles', 'Muscles'], ['athletics', 'Athlé']].map(([k, l]) => `<button class="stats-tab-btn ${statsTab === k ? 'active' : ''}" onclick="statsTab='${k}';renderStats()">${l}</button>`).join('')}
+    ${[['overview', 'Vue d\'ensemble'], ['exercises', 'Force'], ['muscles', 'Muscles'], ['athletics', 'Athlé'], ['body', 'Corps']].map(([k, l]) => `<button class="stats-tab-btn ${statsTab === k ? 'active' : ''}" onclick="statsTab='${k}';renderStats()">${l}</button>`).join('')}
   </div>
   <div class="px" style="padding-top:12px" id="stats-body"></div>`;
   const body = document.getElementById('stats-body');
@@ -16,49 +16,183 @@ function renderStats() {
   else if (statsTab === 'exercises') renderStatsExercises(body, s);
   else if (statsTab === 'muscles') renderStatsMuscles(body, s);
   else if (statsTab === 'athletics') renderStatsAthletics(body, s);
+  else if (statsTab === 'body') renderStatsBody(body, s);
 }
+function renderStatsBody(body, s) {
+  const profile = s.profile;
+  const latest = Storage.getLatestBody();
+  const a = Body.analyze(profile, latest);
+  const bfProj = null;
+  const card = (label, val, unit, sub) => `<div class="stat-box"><div class="stat-val">${val != null ? val : '—'}${val != null && unit ? `<span style="font-size:13px">${unit}</span>` : ''}</div><div class="stat-lbl">${label}${sub ? `<br><span style="color:var(--text4)">${sub}</span>` : ''}</div></div>`;
+  let html = `<div class="ai-insight fade-up"><div class="ai-insight-header"><div class="ai-pulse"></div><span class="ai-title">🧬 Composition & longévité</span></div>
+    <div class="ai-text">Estimations calculées sur ton appareil à partir de mesures au ruban. Ce sont des <b>estimations</b> (méthode Navy, FFMI, Lee) — utiles pour suivre une tendance, pas des mesures cliniques (DEXA/impédancemétrie).</div></div>`;
+  html += `<div class="stats-row stats-2 fade-up">
+    ${card('Masse grasse', a.bodyFat, '%', 'estim. ruban Navy')}
+    ${card('Masse maigre', a.leanMass, 'kg', '')}
+  </div>
+  <div class="stats-row stats-2 fade-up">
+    ${card('Masse musculaire', a.muscleMass, 'kg', 'muscle squelettique estimé')}
+    ${card('FFMI', a.ffmi, '', '~22 entraîné, ~25 limite nat.')}
+  </div>
+  <div class="stats-row stats-2 fade-up">
+    ${card('IMC', a.bmi, '', 'peu fiable si musclé')}
+    ${card('Âge de forme', a.fitnessAge, 'ans', a.vo2max ? 'VO2max ~' + a.vo2max : 'renseigne FC repos + âge')}
+  </div>
+  <button class="btn btn-primary btn-full fade-up" style="margin:4px 0 10px" onclick="showBodyEntry()">✎ Mettre à jour mes mesures</button>`;
+  // courbes : masse grasse & masse maigre dans le temps
+  const bl = Storage.getBodyLog().slice().reverse().filter(b => b.bodyFat != null || b.weight != null);
+  if (bl.length >= 2) {
+    html += `<div class="card fade-up"><div class="input-label">Évolution composition</div><div class="chart-wrap chart-160"><canvas id="chart-body"></canvas></div></div>`;
+  } else {
+    html += `<div class="card-sm fade-up" style="font-size:11px;color:var(--text3)">Enregistre tes mesures régulièrement (toutes les 2-4 semaines) pour voir évoluer ta masse grasse et ta masse maigre.</div>`;
+  }
+  // repères scientifiques honnêtes
+  html += `<div class="card-sm fade-up" style="margin-top:10px;font-size:10px;color:var(--text3);line-height:1.6">
+    📚 <b>%MG (Navy)</b> : Hodgdon &amp; Beckett 1984, ±3-4% vs DEXA. <b>FFMI</b> : Kouri 1995. <b>Masse musculaire</b> : d'après Lee 2000 (approximation). <b>VO2max/âge de forme</b> : modèle non-exercice type Jurca 2005.<br>
+    ⚠️ La <b>densité osseuse</b> ne peut pas être estimée par une app : elle nécessite un examen DEXA. Ne t'y fie pas pour un diagnostic — consulte un professionnel.</div>`;
+  body.innerHTML = html;
+  if (bl.length >= 2) {
+    lineChart('chart-body', bl.map(b => fmtDate(b.date)), [
+      { label: 'Masse grasse %', data: bl.map(b => b.bodyFat ?? null), borderColor: '#f0a030', backgroundColor: 'rgba(240,160,48,.1)', fill: false },
+      { label: 'Poids (kg)', data: bl.map(b => b.weight ?? null), borderColor: '#0fba82', backgroundColor: 'rgba(15,186,130,.1)', fill: false }
+    ]);
+  }
+}
+function showBodyEntry() {
+  const p = Storage.getProfile(); const last = Storage.getLatestBody() || {};
+  openSheet('generic-sheet', `<div class="sheet-handle"></div><div class="sheet-title">Mes mesures</div>
+    <div class="sheet-sub">Tout est optionnel. Mesure au ruban, à jeun le matin de préférence.</div>
+    <div class="input-grid-2">
+      <div><div class="input-label">Poids (kg)</div><input class="input" type="number" step="0.1" id="bd-weight" value="${last.weight ?? p.weight ?? ''}"></div>
+      <div><div class="input-label">Âge</div><input class="input" type="number" id="bd-age" value="${p.age ?? ''}"></div>
+    </div>
+    <div class="input-label" style="margin-top:8px">Sexe (pour les formules)</div>
+    <select class="input" id="bd-sex"><option value="M" ${p.sex !== 'F' ? 'selected' : ''}>Homme</option><option value="F" ${p.sex === 'F' ? 'selected' : ''}>Femme</option></select>
+    <div class="section-label">Tour (cm) — pour la masse grasse</div>
+    <div class="input-grid-3">
+      <div><div class="input-label">Cou</div><input class="input input-sm" type="number" step="0.1" id="bd-neck" value="${last.neck ?? p.neck ?? ''}"></div>
+      <div><div class="input-label">Ventre</div><input class="input input-sm" type="number" step="0.1" id="bd-waist" value="${last.waist ?? p.waist ?? ''}"></div>
+      <div><div class="input-label">Hanches*</div><input class="input input-sm" type="number" step="0.1" id="bd-hip" value="${last.hip ?? p.hip ?? ''}"></div>
+    </div>
+    <div style="font-size:9px;color:var(--text3);margin-top:3px">*Hanches nécessaires uniquement pour les femmes.</div>
+    <div class="input-label" style="margin-top:8px">FC au repos (bpm) — pour l'âge de forme</div>
+    <input class="input" type="number" id="bd-rhr" value="${p.restingHR ?? ''}" placeholder="ex. 55 (au réveil)">
+    <button class="btn btn-primary btn-full" style="margin-top:12px" onclick="saveBodyEntry()">Enregistrer</button>`);
+}
+function saveBodyEntry() {
+  const g = id => document.getElementById(id).value;
+  const num = v => v === '' ? null : +v;
+  const weight = num(g('bd-weight')), neck = num(g('bd-neck')), waist = num(g('bd-waist')), hip = num(g('bd-hip'));
+  const age = num(g('bd-age')), sex = g('bd-sex'), rhr = num(g('bd-rhr'));
+  // mémorise les champs stables dans le profil
+  Storage.saveProfile({ age, sex, neck, waist, hip, restingHR: rhr, ...(weight ? { weight } : {}) });
+  // calcule la MG pour l'historiser
+  const bf = Body.bodyFatNavy({ sex, heightCm: Storage.getProfile().height, neck, waist, hip });
+  const entry = { weight, neck, waist, hip };
+  if (bf != null) { entry.bodyFat = bf; const m = Body.masses(weight || Storage.getProfile().weight, bf); if (m) { const f = Body.ffmi(m.lean, Storage.getProfile().height); entry.ffmi = f ? f.normalized : null; } }
+  const res = Storage.logBody(entry);
+  if (res && res.ok === false) { toast('Échec enregistrement : ' + res.error, 'error'); return; }
+  closeSheet('generic-sheet'); toast('Mesures enregistrées ✓'); renderStats();
+}
+/* Helper générique de graphique ligne (réutilisé partout) */
+function lineChart(canvasId, labels, datasets, opts = {}) {
+  const c = document.getElementById(canvasId); if (!c || !window.Chart) return;
+  if (charts[canvasId]) { charts[canvasId].destroy(); }
+  charts[canvasId] = new Chart(c, {
+    type: 'line',
+    data: { labels, datasets: datasets.map(d => ({ tension: .3, pointRadius: 2, borderWidth: 2, fill: d.fill ?? false, ...d })) },
+    options: {
+      plugins: { legend: { display: datasets.length > 1, labels: { color: '#9b9bb2', boxWidth: 10, font: { size: 10 } } } },
+      scales: {
+        x: { ticks: { color: '#73738c', maxTicksLimit: 6, font: { size: 9 } }, grid: { display: false } },
+        y: { ticks: { color: '#73738c', font: { size: 9 } }, grid: { color: 'rgba(255,255,255,.04)' }, reverse: !!opts.reverse }
+      },
+      maintainAspectRatio: false, animation: { duration: 500 }
+    }
+  });
+}
+
 function renderStatsOverview(body, s) {
   const wk = Coach.weekAnalysis(s.sessionLogs.slice(0, 7));
-  const totalVol = s.sessionLogs.reduce((a, sess) => a + (sess.exercises || []).reduce((b, ex) => b + (ex.sets || []).reduce((c, set) => c + (set.weight || 0) * (parseInt(set.reps) || 0), 0), 0), 0);
+  const totalVol = s.sessionLogs.reduce((a, sess) => a + Storage.sessionVolume(sess), 0);
+  // tonnage par semaine (8 dernières semaines)
+  const weeks = {};
+  s.sessionLogs.forEach(sess => { const d = new Date(sess.date); const wk = d.getFullYear() + '-' + String(Math.ceil((((d - new Date(d.getFullYear(), 0, 1)) / 86400000) + 1) / 7)).padStart(2, '0'); weeks[wk] = (weeks[wk] || 0) + Storage.sessionVolume(sess); });
+  const wkKeys = Object.keys(weeks).sort().slice(-8);
   body.innerHTML = `<div class="stats-row stats-2 fade-up">
     <div class="stat-box"><div class="stat-val">${s.sessionLogs.length}</div><div class="stat-lbl">séances totales</div></div>
     <div class="stat-box"><div class="stat-val">${(totalVol / 1000).toFixed(1)}<span style="font-size:13px">t</span></div><div class="stat-lbl">volume cumulé</div></div></div>
   <div class="ai-insight fade-up"><div class="ai-insight-header"><div class="ai-pulse"></div><span class="ai-title">🧠 Analyse semaine</span></div><div class="ai-text">RPE moyen : <b>${wk.avgRpe}</b><br>${esc(wk.recommendation)}</div></div>
-  <div class="card fade-up"><div class="input-label">Poids corporel</div><div class="chart-wrap chart-160"><canvas id="chart-weight"></canvas></div></div>`;
-  drawWeightChart(s);
+  <div class="card fade-up"><div class="input-label">Poids corporel</div><div class="chart-wrap chart-160"><canvas id="chart-weight"></canvas></div></div>
+  ${wkKeys.length >= 2 ? `<div class="card fade-up"><div class="input-label">Charge d'entraînement par semaine (tonnes)</div><div class="chart-wrap chart-140"><canvas id="chart-tonnage"></canvas></div></div>` : ''}`;
+  const data = s.weightLog.slice(-30);
+  lineChart('chart-weight', data.map(w => fmtDate(w.date)), [{ label: 'Poids', data: data.map(w => w.weight), borderColor: '#0fba82', backgroundColor: 'rgba(15,186,130,.12)', fill: true }]);
+  if (wkKeys.length >= 2) {
+    const c = document.getElementById('chart-tonnage');
+    if (c && window.Chart) { if (charts['chart-tonnage']) charts['chart-tonnage'].destroy(); charts['chart-tonnage'] = new Chart(c, { type: 'bar', data: { labels: wkKeys.map(k => 'S' + k.slice(-2)), datasets: [{ data: wkKeys.map(k => +(weeks[k] / 1000).toFixed(1)), backgroundColor: 'rgba(77,158,245,.5)', borderColor: '#4d9ef5', borderWidth: 1, borderRadius: 4 }] }, options: { plugins: { legend: { display: false } }, scales: { x: { ticks: { color: '#73738c', font: { size: 9 } }, grid: { display: false } }, y: { ticks: { color: '#73738c', font: { size: 9 } }, grid: { color: 'rgba(255,255,255,.04)' } } }, maintainAspectRatio: false } }); }
+  }
 }
 function renderStatsExercises(body, s) {
   const prs = Storage.getForcePRs();
   const ids = [...new Set(Object.values(prs).map(p => p.exId))];
   if (!ids.length) { body.innerHTML = `<div class="empty-state"><span class="emoji">📊</span><p>Fais quelques séances pour voir tes 1RM estimés et ta progression.</p></div>`; return; }
-  body.innerHTML = ids.map(id => {
+  body.innerHTML = ids.map((id, i) => {
     const ex = EXERCISE_DB[id]; const list = Storage.getForcePRsForExercise(id).sort((a, b) => b.est1rm - a.est1rm);
     const top = list[0];
-    return `<div class="card fade-up"><div style="display:flex;justify-content:space-between"><div style="font-size:14px;font-weight:600">${esc(ex?.name || id)}</div><div style="font-family:var(--font-display);font-size:20px;color:var(--accent)">${top.est1rm}kg</div></div>
-      <div style="font-size:10px;color:var(--text3)">meilleur 1RM estimé · ${list.length} variante(s) de matériel</div></div>`;
+    // historique 1RM agrégé (toutes variantes matériel) trié par date
+    const allHist = list.flatMap(pr => pr.history).sort((a, b) => new Date(a.date) - new Date(b.date));
+    const first = allHist[0], gain = first ? Math.round((top.est1rm - first.est1rm) * 10) / 10 : 0;
+    const proj = Coach.projectForce(id, 8);
+    const projHtml = (proj && proj.points >= 3 && proj.r2 >= 0.5 && proj.perWeek > 0 && proj.projected > top.est1rm) ?
+      `<div class="pred-card" style="margin-top:8px;padding:10px 12px"><div style="display:flex;justify-content:space-between;align-items:center"><div><div style="font-size:9px;color:var(--text3);text-transform:uppercase;letter-spacing:.6px">Projection +8 sem.</div><div style="font-size:10px;color:var(--text3)">${proj.perWeek > 0 ? '+' : ''}${proj.perWeek}kg/sem · fiabilité ${Math.round(proj.r2 * 100)}%</div></div><div class="pred-weight" style="font-size:26px">${proj.projected}kg</div></div></div>` : '';
+    return `<div class="card fade-up" style="animation-delay:${.03 * i}s"><div style="display:flex;justify-content:space-between;align-items:flex-start">
+      <div><div style="font-size:14px;font-weight:600">${esc(ex?.name || id)}</div>
+      <div style="font-size:10px;color:var(--text3)">1RM estimé ${gain >= 0 ? '· <span style="color:var(--accent)">+' + gain + 'kg</span> depuis le début' : ''}</div></div>
+      <div style="font-family:var(--font-display);font-size:22px;color:var(--accent)">${top.est1rm}kg</div></div>
+      ${allHist.length >= 2 ? `<div class="chart-wrap" style="height:100px;margin-top:8px"><canvas id="chart-ex-${i}"></canvas></div>` : '<div style="font-size:10px;color:var(--text3);margin-top:6px">Enregistre plus de séances pour voir la courbe.</div>'}${projHtml}</div>`;
   }).join('');
+  // dessine les courbes après insertion du DOM
+  ids.forEach((id, i) => {
+    const list = Storage.getForcePRsForExercise(id);
+    const allHist = list.flatMap(pr => pr.history).sort((a, b) => new Date(a.date) - new Date(b.date));
+    if (allHist.length >= 2) lineChart('chart-ex-' + i, allHist.map(h => fmtDate(h.date)), [{ label: '1RM', data: allHist.map(h => h.est1rm), borderColor: '#0fba82', backgroundColor: 'rgba(15,186,130,.12)', fill: true }]);
+  });
 }
 function renderStatsMuscles(body, s) {
   const vol = {};
-  s.sessionLogs.forEach(sess => (sess.exercises || []).forEach(ex => { const e = EXERCISE_DB[ex.id]; if (!e) return; const v = (ex.sets || []).reduce((a, set) => a + (set.weight || 0) * (parseInt(set.reps) || 0), 0); vol[e.primaryMuscle] = (vol[e.primaryMuscle] || 0) + v; }));
+  s.sessionLogs.forEach(sess => (sess.exercises || []).forEach(ex => { const e = EXERCISE_DB[ex.id]; if (!e) return; const v = (ex.sets || []).reduce((a, set) => a + (set.done ? (set.weight || 0) * (parseInt(set.reps) || 0) : 0), 0); vol[e.primaryMuscle] = (vol[e.primaryMuscle] || 0) + v; }));
   const entries = Object.entries(vol).sort((a, b) => b[1] - a[1]);
   if (!entries.length) { body.innerHTML = `<div class="empty-state"><span class="emoji">💪</span><p>Le volume par muscle apparaîtra ici.</p></div>`; return; }
   const max = entries[0][1] || 1;
-  body.innerHTML = entries.map(([m, v]) => `<div class="card-sm fade-up"><div class="prog-header"><span class="prog-label">${esc(m)}</span><span class="prog-val">${(v / 1000).toFixed(1)}t</span></div><div class="prog-bg"><div class="prog-fill" style="width:${v / max * 100}%"></div></div></div>`).join('');
+  body.innerHTML = `<div class="card fade-up"><div class="input-label">Répartition du volume par muscle</div><div class="chart-wrap" style="height:${Math.max(160, entries.length * 26)}px;margin-top:8px"><canvas id="chart-muscles"></canvas></div></div>`
+    + entries.map(([m, v]) => `<div class="card-sm fade-up"><div class="prog-header"><span class="prog-label">${esc(m)}</span><span class="prog-val">${(v / 1000).toFixed(1)}t</span></div><div class="prog-bg"><div class="prog-fill" style="width:${v / max * 100}%"></div></div></div>`).join('');
+  const c = document.getElementById('chart-muscles');
+  if (c && window.Chart) { if (charts['chart-muscles']) charts['chart-muscles'].destroy(); charts['chart-muscles'] = new Chart(c, { type: 'bar', data: { labels: entries.map(e => e[0]), datasets: [{ data: entries.map(e => +(e[1] / 1000).toFixed(1)), backgroundColor: 'rgba(15,186,130,.5)', borderColor: '#0fba82', borderWidth: 1, borderRadius: 4 }] }, options: { indexAxis: 'y', plugins: { legend: { display: false } }, scales: { x: { ticks: { color: '#73738c', font: { size: 9 } }, grid: { color: 'rgba(255,255,255,.04)' } }, y: { ticks: { color: '#9b9bb2', font: { size: 9 } }, grid: { display: false } } }, maintainAspectRatio: false } }); }
 }
+const ATH_LABELS = Object.fromEntries(Object.entries(ATH_TESTS).map(([k, v]) => [k, v.label]));
+const ATH_LOWER_BETTER = new Set(Object.entries(ATH_TESTS).filter(([k, v]) => v.better === 'low').map(([k]) => k));
 function renderStatsAthletics(body, s) {
   const ath = Storage.getAthleticPRs();
-  const labels = { vertical: 'Détente verticale', broad: 'Saut longueur', sprint10: 'Sprint 10m', sprint20: 'Sprint 20m', sprint40: 'Sprint 40m', agility5105: 'Agilité 5-10-5', sitreach: 'Souplesse' };
   const entries = Object.entries(ath);
-  body.innerHTML = `<div class="ai-insight fade-up"><div class="ai-insight-header"><div class="ai-pulse"></div><span class="ai-title">⚡ Profil athlétique</span></div><div class="ai-text">Enregistre tes tests dans Records pour suivre ta vitesse, ta détente et ton agilité dans le temps.</div></div>
-  ${entries.length ? entries.map(([id, pr]) => `<div class="card-sm fade-up"><div style="display:flex;justify-content:space-between"><span style="font-size:13px">${esc(labels[id] || id)}</span><span style="font-weight:600;color:var(--accent)">${pr.value} ${esc(pr.unit)}</span></div><div style="font-size:10px;color:var(--text3)">${pr.history.length} mesure(s) · dernier ${fmtDate(pr.date)}</div></div>`).join('') : `<div class="empty-state"><span class="emoji">⚡</span><p>Aucun test enregistré. Va dans Records → Qualités athlétiques.</p></div>`}
+  body.innerHTML = `<div class="ai-insight fade-up"><div class="ai-insight-header"><div class="ai-pulse"></div><span class="ai-title">⚡ Profil athlétique</span></div><div class="ai-text">Suis l'évolution de ta vitesse, ta détente et ton agilité. Pour les sprints et l'agilité, plus la courbe descend, mieux c'est.</div></div>
+  ${entries.length ? entries.map(([id, pr], i) => {
+    const h = (pr.history || []);
+    const prev = h.length >= 2 ? h[h.length - 2].value : null;
+    const trend = prev != null ? (pr.value - prev) : null;
+    const better = trend != null ? (ATH_LOWER_BETTER.has(id) ? trend < 0 : trend > 0) : null;
+    const proj = Coach.projectAthletic(id, 8);
+    const improving = proj && proj.points >= 3 && proj.r2 >= 0.5 && (ATH_LOWER_BETTER.has(id) ? proj.perWeek < 0 : proj.perWeek > 0);
+    const projHtml = improving ? `<div style="font-size:10px;color:var(--accent);margin-top:6px">🎯 Projeté à +8 sem. : <b>${proj.projected} ${esc(pr.unit)}</b> (fiabilité ${Math.round(proj.r2 * 100)}%)</div>` : '';
+    return `<div class="card fade-up" style="animation-delay:${.03 * i}s"><div style="display:flex;justify-content:space-between;align-items:center">
+      <div><div style="font-size:13px;font-weight:600">${esc(ATH_LABELS[id] || id)}</div><div style="font-size:10px;color:var(--text3)">${h.length} mesure(s)${trend != null ? ' · <span style="color:' + (better ? 'var(--accent)' : 'var(--gold)') + '">' + (trend > 0 ? '+' : '') + Math.round(trend * 100) / 100 + esc(pr.unit) + '</span>' : ''}</div></div>
+      <div style="font-family:var(--font-display);font-size:20px;color:var(--accent)">${pr.value} ${esc(pr.unit)}</div></div>
+      ${h.length >= 2 ? `<div class="chart-wrap" style="height:90px;margin-top:8px"><canvas id="chart-ath-${i}"></canvas></div>` : ''}${projHtml}</div>`;
+  }).join('') : `<div class="empty-state"><span class="emoji">⚡</span><p>Aucun test enregistré. Va dans Records → Qualités athlétiques.</p></div>`}
   <button class="btn btn-primary btn-full fade-up" style="margin-top:10px" onclick="nav('prs')">+ Enregistrer un test</button>`;
-}
-function drawWeightChart(s) {
-  const c = document.getElementById('chart-weight'); if (!c || !window.Chart) return;
-  if (charts.weight) charts.weight.destroy();
-  const data = s.weightLog.slice(-30);
-  charts.weight = new Chart(c, { type: 'line', data: { labels: data.map(w => fmtDate(w.date)), datasets: [{ data: data.map(w => w.weight), borderColor: '#0fba82', backgroundColor: 'rgba(15,186,130,.1)', fill: true, tension: .3, pointRadius: 2 }] }, options: { plugins: { legend: { display: false } }, scales: { x: { ticks: { color: '#505065', maxTicksLimit: 6 }, grid: { display: false } }, y: { ticks: { color: '#505065' }, grid: { color: 'rgba(255,255,255,.04)' } } }, maintainAspectRatio: false } });
+  entries.forEach(([id, pr], i) => {
+    const h = pr.history || [];
+    if (h.length >= 2) lineChart('chart-ath-' + i, h.map(x => fmtDate(x.date)), [{ label: ATH_LABELS[id] || id, data: h.map(x => x.value), borderColor: '#4d9ef5', backgroundColor: 'rgba(77,158,245,.12)', fill: true }], { reverse: ATH_LOWER_BETTER.has(id) });
+  });
 }
 
 /* ===== NUTRITION (simplifiée mais fonctionnelle) ===== */
@@ -76,7 +210,7 @@ function renderNutrition() {
   if (!day) { day = { date: new Date().toISOString(), meals: [{ name: 'Petit-déj', emoji: '🌅', items: [] }, { name: 'Déjeuner', emoji: '🍽️', items: [] }, { name: 'Collation', emoji: '🍎', items: [] }, { name: 'Dîner', emoji: '🌙', items: [] }, { name: 'Après séance', emoji: '🥤', items: [] }] }; }
   const tot = day.meals.reduce((a, m) => { m.items.forEach(i => { const q = (i.qty || 100) / 100; a.kcal += (i.kcal || 0) * q; a.p += (i.p || 0) * q; a.c += (i.c || 0) * q; a.f += (i.f || 0) * q; }); return a; }, { kcal: 0, p: 0, c: 0, f: 0 });
   const bar = (lbl, val, max, cls) => `<div style="margin-bottom:8px"><div class="prog-header"><span class="prog-label">${lbl}</span><span class="prog-val">${Math.round(val)}/${max}</span></div><div class="prog-bg"><div class="prog-fill ${cls}" style="width:${Math.min(100, val / max * 100)}%"></div></div></div>`;
-  document.getElementById('page-nutrition').innerHTML = `<div class="page-header"><div class="page-title">NUTRITION</div></div><div class="px">
+  document.getElementById('page-nutrition').innerHTML = pageHeader('NUTRITION', '', { back: true }) + `<div class="px">
     <div class="card fade-up">${bar('Calories', tot.kcal, goal.kcal, '')}${bar('Protéines', tot.p, goal.protein, 'prog-fill-blue')}${bar('Glucides', tot.c, goal.carbs, 'prog-fill-gold')}${bar('Lipides', tot.f, goal.fat, 'prog-fill-red')}</div>
     ${day.meals.map((m, mi) => `<div class="card fade-up"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><span style="font-weight:600">${m.emoji} ${esc(m.name)}</span><button class="btn btn-xs btn-outline" onclick="addFoodSheet(${mi})">+ Aliment</button></div>
       ${m.items.length ? m.items.map((i, ii) => `<div class="food-log-item"><div class="food-icon">${i.emoji || '🍴'}</div><div class="food-name">${esc(i.name)}<div class="food-sub">${i.qty || 100}g</div></div><div class="food-kcal">${Math.round((i.kcal || 0) * ((i.qty || 100) / 100))} kcal</div><button class="btn btn-ghost btn-xs" onclick="removeFood(${mi},${ii})">✕</button></div>`).join('') : '<div style="font-size:11px;color:var(--text3)">Vide</div>'}</div>`).join('')}
@@ -99,7 +233,7 @@ function removeFood(mi, ii) { const day = window._nutDay; day.meals[mi].items.sp
 /* ===== PROFIL ===== */
 function renderProfile() {
   const p = Storage.getProfile(); const set = Storage.getSettings();
-  document.getElementById('page-profile').innerHTML = `<div class="page-header"><div class="page-title">PROFIL</div></div><div class="px">
+  document.getElementById('page-profile').innerHTML = pageHeader('PROFIL', '', { back: true }) + `<div class="px">
   <div class="card fade-up"><div class="input-grid-2"><div><div class="input-label">Poids actuel (kg)</div><input class="input" type="number" step="0.1" id="pf-weight" value="${p.weight}"></div><div><div class="input-label">Objectif (kg)</div><input class="input" type="number" step="0.1" id="pf-target" value="${p.targetWeight}"></div></div>
     <div class="input-label" style="margin-top:8px">Taille (cm)</div><input class="input" type="number" id="pf-height" value="${p.height}">
     <button class="btn btn-primary btn-full" style="margin-top:10px" onclick="saveProfile()">Enregistrer</button></div>
@@ -178,9 +312,7 @@ function renderMedia() {
 /* ===== JOURNAL DES SÉANCES ===== */
 function renderHistory() {
   const sessions = Storage.getSessions(60);
-  document.getElementById('page-history').innerHTML = `<div class="page-header"><div style="display:flex;justify-content:space-between;align-items:center">
-    <div class="page-title">JOURNAL</div><button class="btn btn-ghost btn-sm" onclick="nav('more')" aria-label="Retour">← Retour</button></div>
-    <div class="page-sub">${sessions.length} séance${sessions.length > 1 ? 's' : ''} enregistrée${sessions.length > 1 ? 's' : ''}</div></div>
+  document.getElementById('page-history').innerHTML = pageHeader('JOURNAL', `${sessions.length} séance${sessions.length > 1 ? 's' : ''} enregistrée${sessions.length > 1 ? 's' : ''}`, { back: true }) + `
   <div class="px">${sessions.length ? sessions.map(sess => {
     const vol = Storage.sessionVolume(sess);
     const nEx = (sess.exercises || []).length;
@@ -205,9 +337,7 @@ function showSessionDetail(id) {
 
 /* ===== OUTILS HALTÉRO (1RM, échauffement, disques) ===== */
 function renderTools() {
-  document.getElementById('page-tools').innerHTML = `<div class="page-header"><div style="display:flex;justify-content:space-between;align-items:center">
-    <div class="page-title">OUTILS</div><button class="btn btn-ghost btn-sm" onclick="nav('program')" aria-label="Retour">← Retour</button></div>
-    <div class="page-sub">Calculs utiles à la barre</div></div>
+  document.getElementById('page-tools').innerHTML = pageHeader('OUTILS', 'Calculs utiles à la barre', { back: true, fallback: 'program' }) + `
   <div class="px">
     <div class="card fade-up"><div class="input-label">Table des %1RM</div>
       <div style="font-size:11px;color:var(--text2);margin-bottom:8px">Entre ton 1RM (ou une estimation) pour voir les charges par pourcentage.</div>

@@ -59,8 +59,8 @@ for (const p of pages) {
   try { global.nav(p); console.log('✓ nav(' + p + ')'); }
   catch (e) { console.log('✗ nav(' + p + '):', e.message); console.log('  ', (e.stack || '').split('\n')[1]); fails++; }
 }
-// stats sub-tabs
-for (const t of ['overview', 'exercises', 'muscles', 'athletics']) {
+// stats sub-tabs (dont le nouvel onglet Corps)
+for (const t of ['overview', 'exercises', 'muscles', 'athletics', 'body']) {
   try { vm.runInContext(`statsTab='${t}'; renderStats();`, ctx); console.log('✓ statsTab ' + t); } catch (e) { console.log('✗ statsTab ' + t + ':', e.message); fails++; }
 }
 // program with each equipment profile + gym day
@@ -85,6 +85,13 @@ try { vm.runInContext("showWeekEditor(); saveWeekEditor();", ctx); console.log('
 // equipKey consistency : auto-PR et PR manuel doivent produire la même clé pour le même matériel
 try { vm.runInContext("if(Storage.equipKey(['salle'])!=='salle')throw new Error('single'); if(Storage.equipKey(['salle','maison-halteres'])!=='maison-halteres+salle')throw new Error('multi:'+Storage.equipKey(['salle','maison-halteres'])); if(Storage.equipLabel('maison-halteres+salle').indexOf('+')<0)throw new Error('label');", ctx); console.log('✓ equipKey/equipLabel consistency'); } catch (e) { console.log('✗ equipKey:', e.message); fails++; }
 try { vm.runInContext("showSessionDetail(Storage.getSessions(1)[0] ? Storage.getSessions(1)[0].id : 0);", ctx); console.log('✓ session detail'); } catch (e) { console.log('✗ session detail:', e.message); fails++; }
+// Composition corporelle : saisie + rendu + science
+try { vm.runInContext("Storage.saveProfile({age:25,sex:'M',neck:38,waist:80,restingHR:55}); Storage.logBody({weight:75,neck:38,waist:80}); statsTab='body'; renderStats();", ctx); console.log('✓ body composition tab + entry'); } catch (e) { console.log('✗ body:', e.message); fails++; }
+try { const r = vm.runInContext("JSON.stringify(Body.analyze(Storage.getProfile(), Storage.getLatestBody()))", ctx); const a = JSON.parse(r); if (!(a.bodyFat > 0 && a.leanMass > 0 && a.ffmi > 0)) throw new Error('valeurs manquantes: ' + r); console.log('✓ Body.analyze cohérent (MG ' + a.bodyFat + '%, FFMI ' + a.ffmi + ')'); } catch (e) { console.log('✗ Body.analyze:', e.message); fails++; }
+// Projections de capacités
+try { vm.runInContext("Coach.projectForce('bench-press',8); Coach.projectAthletic('vertical',8); Coach.projectBodyWeight(8);", ctx); console.log('✓ projections (force/athlé/poids)'); } catch (e) { console.log('✗ projections:', e.message); fails++; }
+// Navigation retour (pile)
+try { vm.runInContext("nav('home'); nav('prs'); nav('library'); goBack(); if(curPage!=='prs')throw new Error('attendu prs, obtenu '+curPage); goBack(); if(curPage!=='home')throw new Error('attendu home, obtenu '+curPage);", ctx); console.log('✓ navigation retour (pile)'); } catch (e) { console.log('✗ goBack:', e.message); fails++; }
 // Robustesse : weight bar avec target==start (ex-division par zéro)
 try { vm.runInContext("Storage.saveProfile({targetWeight:65}); Storage.logWeight(65); renderHome();", ctx); console.log('✓ weight bar no divide-by-zero'); } catch (e) { console.log('✗ weight bar:', e.message); fails++; }
 

@@ -6,6 +6,19 @@
 
 ---
 
+## Nouveautés v6 (profondeur, UX, science du corps)
+
+- **UX des minuteurs refaite** : correction du bug où les boutons d'un chrono en cours (Suivant / Arrêter / Technique) pouvaient rater un tap (les contrôles étaient recréés ~60×/s). Désormais contrôles **statiques** + **anneau de progression** + boutons ronds ergonomiques avec **Pause/Reprise** sur tous les minuteurs (routine, méditation, Tabata/EMOM, étirements).
+- **Retour en arrière partout** : pile de navigation + bouton **Retour** cohérent sur chaque sous-page.
+- **Vérification complète du flux séance** : une suite de test dédiée (`test/session-flow.js`) pilote les vrais handlers et vérifie chaque bouton (valider série, +/− série, pattern, repos auto, +15s, TUT) et chaque chrono (séance, repos, TUT, chrono libre, intervalles, maintien) + pause/reprise.
+- **Plus d'athlétisme** : 68 exercices (+9), dont épaulé, depth jump, bonds uni/latéraux, sauts de haies, lancers rotatifs, sprint lancé, poussée de traîneau, T-test. Page Athlé réorganisée par qualité (accélération, vitesse, détente, agilité, puissance).
+- **Plus de tests athlétiques** : 16 tests suivis (détente, longueur, sprints 10/20/30/40, 5-10-5, T-test, Illinois, Cooper, Yo-Yo, tractions max, gainage max, souplesse, mobilité épaules).
+- **Projections de capacités** : régression linéaire sur ton historique → 1RM, qualités athlétiques et poids projetés à +8 semaines, avec un indice de fiabilité (R²). Affiché quand la tendance est réelle.
+- **Composition corporelle & longévité** (onglet Stats → Corps) : masse grasse (méthode ruban U.S. Navy), masse maigre/musculaire, FFMI, IMC, VO2max estimé et « âge de forme ». **Honnête sur les limites** : ce sont des estimations, pas des mesures cliniques ; la densité osseuse n'est pas estimable par une app (DEXA requis).
+- **Stats enrichies** : courbes de progression du 1RM par exercice, barres de volume par muscle, charge d'entraînement hebdomadaire, courbes des qualités athlétiques (axe inversé pour les sprints), évolution de la composition corporelle.
+
+---
+
 ## Optimisations v5 (fiabilité, offline, outils, accessibilité)
 
 - **Hors-ligne réel** : un **service worker** (`sw.js`) met en cache l'app, Chart.js et les polices à la première visite en ligne ; les visites suivantes fonctionnent sans réseau. Les vidéos YouTube restent en ligne uniquement (vie privée).

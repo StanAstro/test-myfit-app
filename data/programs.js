@@ -295,8 +295,31 @@ const ATHLETIC_QUALITIES = {
   "prevention":  { label:"Prévention", icon:"🛡️", desc:"Robustesse des zones sensibles (genoux, chevilles, cou)." }
 };
 
+/* -------------------------------------------------------------------
+   TESTS ATHLÉTIQUES — mesurables, suivis dans le temps.
+   better: 'high' = plus c'est grand mieux c'est ; 'low' = plus c'est petit mieux c'est.
+   ------------------------------------------------------------------- */
+const ATH_TESTS = {
+  vertical:     { label: "Détente verticale", unit: "cm", icon: "🦘", better: "high", how: "Reach debout vs reach en saut, ou tapis de saut." },
+  broad:        { label: "Saut en longueur sans élan", unit: "cm", icon: "➡️", better: "high", how: "Pieds joints, mesure du départ aux talons à la réception." },
+  standingReach:{ label: "Reach debout (bras levé)", unit: "cm", icon: "📏", better: "high", how: "Référence pour calculer la détente réelle." },
+  sprint10:     { label: "Sprint 10 m", unit: "s", icon: "🚀", better: "low", how: "Départ arrêté. Qualité clé du demi de mêlée." },
+  sprint20:     { label: "Sprint 20 m", unit: "s", icon: "⚡", better: "low", how: "Départ arrêté, chrono ou appli." },
+  sprint30:     { label: "Sprint 30 m", unit: "s", icon: "💨", better: "low", how: "Transition accélération → vitesse." },
+  sprint40:     { label: "Sprint 40 m", unit: "s", icon: "🏃", better: "low", how: "Test combine NFL (en yards à l'origine)." },
+  agility5105:  { label: "Agilité 5-10-5 (pro agility)", unit: "s", icon: "🔀", better: "low", how: "5 yd d'un côté, 10 de l'autre, 5 retour." },
+  ttest:        { label: "T-test", unit: "s", icon: "✝️", better: "low", how: "Avant + chassés + arrière, agilité multidirectionnelle." },
+  illinois:     { label: "Illinois agility", unit: "s", icon: "🌀", better: "low", how: "Parcours slalom + lignes droites (10×5 m)." },
+  cooper:       { label: "Test de Cooper (12 min)", unit: "m", icon: "🫁", better: "high", how: "Distance max en 12 min. Estime la VO2max." },
+  yoyo:         { label: "Yo-Yo / navette (paliers)", unit: "paliers", icon: "🔁", better: "high", how: "Capacité à répéter l'effort (sports co)." },
+  maxPullups:   { label: "Tractions max (une série)", unit: "reps", icon: "💪", better: "high", how: "Nombre max de tractions strictes d'affilée." },
+  plankHold:    { label: "Gainage (planche) max", unit: "s", icon: "🧱", better: "high", how: "Temps de maintien en planche, dos neutre." },
+  sitreach:     { label: "Souplesse (sit & reach)", unit: "cm", icon: "🧘", better: "high", how: "Flexion assis, distance mains-pieds (+ au-delà des orteils)." },
+  shoulderMob:  { label: "Mobilité épaules (dos)", unit: "cm", icon: "🙆", better: "low", how: "Écart entre les mains dans le dos (plus petit = mieux)." }
+};
+
 if (typeof module !== 'undefined') module.exports = {
   EQUIPMENT_PROFILES, TRAINING_FOCUSES, SESSION_TEMPLATES, ROLE_FILTERS,
   DEFAULT_WEEK, WARMUPS, MOBILITY_ROUTINES, POSTURE_ROUTINE,
-  PREVENTION_ROUTINES, MEDITATION, ATHLETIC_QUALITIES
+  PREVENTION_ROUTINES, MEDITATION, ATHLETIC_QUALITIES, ATH_TESTS
 };
