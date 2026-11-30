@@ -10,7 +10,7 @@
 
 const Beeper = {
   ctx: null,
-  _ensure() { if (!this.ctx) { try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch { this.ctx = null; } } return this.ctx; },
+  _ensure() { if (!this.ctx) { try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch { this.ctx = null; } } if (this.ctx && this.ctx.state === 'suspended') { try { this.ctx.resume(); } catch {} } return this.ctx; },
   beep(freq = 880, dur = 0.12, vol = 0.25) {
     if (!(Storage.getSettings().soundOnTimer)) return;
     const c = this._ensure(); if (!c) return;

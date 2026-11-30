@@ -7,7 +7,8 @@ const store = {};
 global.localStorage = { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } };
 global.requestAnimationFrame = () => 0;
 global.cancelAnimationFrame = () => {};
-global.navigator = { vibrate: () => {} };
+global.navigator = { vibrate: () => {}, serviceWorker: { register: () => Promise.resolve() } };
+global.location = { protocol: 'file:', reload: () => {} };
 global.window = global;
 global.scrollTo = () => {};
 global.Chart = function () { return { destroy() {} }; };
@@ -18,7 +19,8 @@ function makeEl() {
     _children: [], style: {}, dataset: {}, classList: { _s: new Set(), add(...c) { c.forEach(x => this._s.add(x)); }, remove(...c) { c.forEach(x => this._s.delete(x)); }, toggle(c, f) { if (f) this._s.add(c); else this._s.delete(c); }, contains(c) { return this._s.has(c); } },
     _html: '', get innerHTML() { return this._html; }, set innerHTML(v) { this._html = String(v); },
     set textContent(v) { this._text = String(v); }, get textContent() { return this._text || ''; },
-    value: '', appendChild() {}, addEventListener() {}, removeEventListener() {},
+    value: '', _attr: {}, setAttribute(k, v) { this._attr[k] = v; }, getAttribute(k) { return this._attr[k]; }, removeAttribute(k) { delete this._attr[k]; },
+    appendChild() {}, addEventListener() {}, removeEventListener() {},
     querySelector: () => makeEl(), querySelectorAll: () => [],
     getContext: () => ({}), click() {}, focus() {}
   };
@@ -39,18 +41,18 @@ global.document = {
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const root = path.join(__dirname, '..');
 const files = ['data/exercise-db.js', 'data/programs.js', 'js/core.js', 'js/timers.js', 'js/animations.js', 'js/ui.js', 'js/ui2.js', 'js/ui3.js'];
+const { stripExports } = require('../build.js');   // même logique que le build → pas de divergence
 const ctx = vm.createContext(global);
 let loaded = 0;
 for (const f of files) {
-  let src = fs.readFileSync(path.join(root, f), 'utf8');
-  src = src.replace(/if\s*\(\s*typeof module[\s\S]*?\};?\s*$/m, ''); // retire exports
+  let src = stripExports(fs.readFileSync(path.join(root, f), 'utf8'));
   try { vm.runInContext(src, ctx, { filename: f }); loaded++; }
   catch (e) { console.log('LOAD FAIL', f, e.message); process.exit(1); }
 }
 console.log('✓ ' + loaded + ' fichiers chargés sans erreur');
 
 // ---- exécute init + chaque render ----
-const pages = ['home', 'program', 'train', 'stats', 'more', 'nutrition', 'mobility', 'posture', 'prevention', 'meditation', 'prs', 'athletics', 'profile'];
+const pages = ['home', 'program', 'train', 'stats', 'more', 'nutrition', 'mobility', 'posture', 'prevention', 'meditation', 'prs', 'athletics', 'profile', 'library', 'history', 'tools'];
 let fails = 0;
 try { global.initApp(); console.log('✓ initApp OK'); } catch (e) { console.log('✗ initApp:', e.message, '\n', e.stack.split('\n').slice(1, 3).join('\n')); fails++; }
 for (const p of pages) {
@@ -75,6 +77,16 @@ for (const id of ['squat-barre', 'broad-jump', 'neck-isometrics', 'face-pull', '
 }
 // PR save (Storage est un const dans le contexte vm → on l'appelle via le contexte)
 try { vm.runInContext("Storage.setForcePR('bench-press','salle',72.5,5); renderPRs();", ctx); console.log('✓ PR flow'); } catch (e) { console.log('✗ PR:', e.message); fails++; }
+// Nouveaux flux : bibliothèque (recherche/filtres), journal, outils, éditeur de semaine
+try { vm.runInContext("libQuery='squat'; libCat='force'; libEquip='salle'; renderLibrary();", ctx); console.log('✓ library search/filter'); } catch (e) { console.log('✗ library:', e.message); fails++; }
+try { vm.runInContext("renderHistory();", ctx); console.log('✓ history'); } catch (e) { console.log('✗ history:', e.message); fails++; }
+try { vm.runInContext("renderTools(); renderOneRMTable(100); renderWarmupRamp(); renderPlateMath();", ctx); console.log('✓ tools (1RM/ramp/plates)'); } catch (e) { console.log('✗ tools:', e.message); fails++; }
+try { vm.runInContext("showWeekEditor(); saveWeekEditor();", ctx); console.log('✓ week editor open + save'); } catch (e) { console.log('✗ week editor:', e.message); fails++; }
+// equipKey consistency : auto-PR et PR manuel doivent produire la même clé pour le même matériel
+try { vm.runInContext("if(Storage.equipKey(['salle'])!=='salle')throw new Error('single'); if(Storage.equipKey(['salle','maison-halteres'])!=='maison-halteres+salle')throw new Error('multi:'+Storage.equipKey(['salle','maison-halteres'])); if(Storage.equipLabel('maison-halteres+salle').indexOf('+')<0)throw new Error('label');", ctx); console.log('✓ equipKey/equipLabel consistency'); } catch (e) { console.log('✗ equipKey:', e.message); fails++; }
+try { vm.runInContext("showSessionDetail(Storage.getSessions(1)[0] ? Storage.getSessions(1)[0].id : 0);", ctx); console.log('✓ session detail'); } catch (e) { console.log('✗ session detail:', e.message); fails++; }
+// Robustesse : weight bar avec target==start (ex-division par zéro)
+try { vm.runInContext("Storage.saveProfile({targetWeight:65}); Storage.logWeight(65); renderHome();", ctx); console.log('✓ weight bar no divide-by-zero'); } catch (e) { console.log('✗ weight bar:', e.message); fails++; }
 
 console.log(fails === 0 ? '\n✅ SMOKE TEST PASSED' : '\n❌ ' + fails + ' échec(s)');
 process.exit(fails === 0 ? 0 : 1);

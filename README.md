@@ -2,7 +2,19 @@
 
 > Application web (PWA) de suivi d'entraînement personnalisée : performance rugby, athlétisme (vitesse/détente/agilité façon basket & NFL), mobilité, souplesse, prévention et santé. Pensée autour d'un profil avec maladie d'Osgood-Schlatter (genoux) et travail postural.
 
-**Un seul fichier `index.html` autonome · Aucun serveur · Aucun compte · Données 100% locales · Gratuit**
+**Un seul fichier `index.html` autonome · Aucun serveur · Aucun compte · Données 100% locales · Gratuit · Fonctionne hors-ligne**
+
+---
+
+## Optimisations v5 (fiabilité, offline, outils, accessibilité)
+
+- **Hors-ligne réel** : un **service worker** (`sw.js`) met en cache l'app, Chart.js et les polices à la première visite en ligne ; les visites suivantes fonctionnent sans réseau. Les vidéos YouTube restent en ligne uniquement (vie privée).
+- **Zéro perte de données** : chaque séance/import crée un **snapshot automatique** horodaté (5 conservés). Si le stockage est plein, la séance n'est **pas** perdue (export proposé). Données corrompues → restauration auto depuis le dernier snapshot + avertissement.
+- **Nouveaux écrans** : **Journal des séances** (historique détaillé, suppression), **Bibliothèque** des 59 exercices (recherche + filtres catégorie/matériel), **Outils** (table %1RM, échauffement en rampe, calculateur de disques), **Éditeur de semaine** (type + modèle par jour).
+- **Deload appliqué** : quand il est détecté, les charges prescrites sont réellement réduites de 10 % (plus seulement un conseil).
+- **Variété** : le moteur fait tourner les exercices pour éviter la monotonie (priorise ce qui a été le moins fait récemment).
+- **Accessibilité** : éléments cliquables opérables au clavier (rôle bouton, Enter/Espace), libellés ARIA, focus visible, feuilles modales fermables par Échap, toasts annoncés aux lecteurs d'écran, contraste du texte secondaire relevé, `prefers-reduced-motion` respecté.
+- **Robustesse** : barre d'objectif poids sans division par zéro, chrono de séance arrêté à la navigation (plus de fuite de batterie), chrono d'exécution (TUT) fonctionnel, audio des minuteurs réveillé au premier geste (iOS), Epley centralisé (une seule source), migration v3→v4 complète (PR reconstruits depuis l'historique).
 
 ---
 
@@ -36,7 +48,7 @@
 
 5 onglets : **Accueil · Programme · Entraîner · Stats · Plus**
 - **Entraîner** regroupe : séance du jour, athlétisme & tests, mobilité, posture, prévention, méditation, chronos.
-- **Plus** donne accès à : records, nutrition, et le profil/données.
+- **Plus** donne accès à : journal des séances, records, bibliothèque, outils, nutrition, méditation, prévention, posture, mobilité, athlétisme, profil/données.
 
 ---
 
@@ -86,20 +98,24 @@ Le contenu santé s'appuie sur des références reconnues :
 
 ```
 index.html        Fichier autonome généré (CSS + données + JS inline)
-build.js          Assemble index.html depuis les sources modulaires
+sw.js             Service worker (cache offline : app + Chart.js + polices)
+manifest.json     Manifeste PWA
+build.js          Assemble index.html + expose stripExports() (réutilisé par les tests)
 src/
   shell.html      Structure HTML + emplacements CSS/JS
-  app.css         Styles (thème sombre)
+  app.css         Styles (thème sombre, focus clavier, reduced-motion)
 data/
   exercise-db.js  59 exercices (muscles, cues, matériel, variantes, impact genou, sources)
   programs.js     Templates de séance, routines mobilité/posture/prévention, méditation
 js/
-  core.js         Storage (localStorage) + ProgramEngine + Coach (local)
-  timers.js       Tous les chronos/minuteurs
+  core.js         Storage (localStorage, snapshots, migration) + ProgramEngine + Coach + outils halté
+  timers.js       Tous les chronos/minuteurs (+ réveil audio iOS)
   animations.js   Animations SVG (8 exercices clés) + AnimController
-  ui.js / ui2.js / ui3.js   Rendu des pages et interactions
+  ui.js           Nav, accueil, programme, bibliothèque, éditeur de semaine, helper a11y
+  ui2.js          Séance, chronos, records, athlé, routines, méditation
+  ui3.js          Stats, nutrition, profil, journal, outils, fiche exercice, init + SW
 test/
-  smoke.js        Test de non-régression (exécute toutes les pages + le flux séance)
+  smoke.js        Test de non-régression (exécute toutes les pages + flux séance + outils)
 ```
 
 ### Développement
@@ -109,7 +125,7 @@ node build.js      # régénère index.html depuis les sources
 node test/smoke.js # test de fumée (doit afficher ✅ SMOKE TEST PASSED)
 ```
 
-Zéro framework · Zéro bundler · JavaScript vanilla · Chart.js (CDN) pour les graphiques.
+Zéro framework · Zéro bundler · JavaScript vanilla · Chart.js (CDN, mis en cache offline) pour les graphiques.
 
 ---
 

@@ -7,7 +7,8 @@
   --red:#f05050;--red-dim:rgba(240,80,80,0.10);
   --purple:#9d8df5;--purple-dim:rgba(157,141,245,0.10);
   --teal:#38d9c0;--teal-dim:rgba(56,217,192,0.10);
-  --text:#eeeef2;--text2:#8888a0;--text3:#505065;--text4:#2c2c3a;
+  --text:#eeeef2;--text2:#9b9bb2;--text3:#73738c;--text4:#2c2c3a;
+  --focus:#4d9ef5;
   --font-display:'Bebas Neue',sans-serif;--font:'DM Sans',sans-serif;
   --r:10px;--r-lg:16px;--r-xl:22px;
   --safe-top:env(safe-area-inset-top,0px);--safe-bottom:env(safe-area-inset-bottom,0px);
@@ -241,3 +242,9 @@ input[type=range]{-webkit-appearance:none;width:100%;height:4px;border-radius:2p
 input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:var(--accent);cursor:pointer;box-shadow:0 0 8px var(--accent-glow)}
 
 @media(display-mode:standalone){.page-header{padding-top:calc(20px + var(--safe-top))}}
+
+
+/* ===== ACCESSIBILITÉ : focus clavier visible ===== */
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:6px}
+.btn:focus-visible,.pattern-chip:focus-visible,.card-interactive:focus-visible,.week-day:focus-visible,.fatigue-dot:focus-visible,.series-done-btn:focus-visible,.nav-item:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+@media (prefers-reduced-motion: reduce){*{animation-duration:.001ms !important;transition-duration:.001ms !important}}

@@ -155,29 +155,117 @@ function showExDetail(exId) {
     ${ex.osgoodNote && Storage.getProfile().health?.osgood ? `<div class="card-sm" style="border-color:rgba(240,160,48,.3);background:var(--gold-dim)"><div style="font-size:10px;color:var(--gold);font-weight:700;text-transform:uppercase;letter-spacing:.5px">⚠️ Genou (Osgood-Schlatter)</div><p style="font-size:12px;color:var(--text2);margin-top:4px">${esc(ex.osgoodNote)}</p></div>` : ''}
     <div class="section-label">Technique</div><ul class="cue-list">${ex.cues.map(c => `<li>${esc(c)}</li>`).join('')}</ul>
     ${(ex.variants || []).length ? `<div class="section-label">Variantes selon matériel</div>${ex.variants.map(v => `<div class="card-sm"><div style="font-size:13px;font-weight:500">${esc(v.name)}</div><div style="font-size:10px;color:var(--text3)">${(v.equipmentProfiles || []).map(p => EQUIPMENT_PROFILES[p]?.label || p).join(', ')}</div></div>`).join('')}` : ''}
-    ${prs.length ? `<div class="section-label">Tes records</div>${prs.sort((a, b) => b.est1rm - a.est1rm).map(pr => `<div class="card-sm" style="display:flex;justify-content:space-between"><span style="font-size:12px">${esc(EQUIPMENT_PROFILES[pr.equipKey]?.label || pr.equipKey)}</span><span style="font-weight:600;color:var(--accent)">${pr.weight}kg × ${pr.reps}</span></div>`).join('')}` : ''}
+    ${prs.length ? `<div class="section-label">Tes records</div>${prs.sort((a, b) => b.est1rm - a.est1rm).map(pr => `<div class="card-sm" style="display:flex;justify-content:space-between"><span style="font-size:12px">${esc(Storage.equipLabel(pr.equipKey))}</span><span style="font-weight:600;color:var(--accent)">${pr.weight}kg × ${pr.reps}</span></div>`).join('')}` : ''}
     <button class="btn btn-outline btn-full" style="margin-top:12px" onclick="closeSheet('ex-sheet')">Fermer</button>`;
   openSheet('ex-sheet', html);
   renderMedia();
 }
-function setMedia(mode) { sheetMediaMode = mode; document.querySelectorAll('#ex-sheet-content .media-tabs .btn').forEach(b => { }); showExDetail(sheetExId); }
+function setMedia(mode) { sheetMediaMode = mode; showExDetail(sheetExId); }
 function renderMedia() {
   const c = document.getElementById('media-container'); if (!c) return;
   const ex = EXERCISE_DB[sheetExId];
   if (sheetMediaMode === 'anim' && typeof ExerciseAnimations !== 'undefined' && ExerciseAnimations[sheetExId]) {
     AnimController?.stopAll?.(); AnimController?.start?.(sheetExId, c);
   } else if (ex.videoUrl) {
-    c.innerHTML = `<iframe width="100%" height="200" src="${esc(ex.videoUrl)}" frameborder="0" allowfullscreen style="border-radius:12px"></iframe>`;
+    // youtube-nocookie : mode respect de la vie privée (pas de cookies de tracking tant qu'on ne lit pas)
+    const url = ex.videoUrl.replace('www.youtube.com', 'www.youtube-nocookie.com');
+    c.innerHTML = `<iframe width="100%" height="200" src="${esc(url)}" title="Démonstration ${esc(ex.name)}" frameborder="0" loading="lazy" allowfullscreen style="border-radius:12px"></iframe>`;
   } else {
-    c.innerHTML = `<div class="video-placeholder"><div style="font-size:40px">🎬</div><p style="color:var(--text3);font-size:12px;text-align:center">Pas de vidéo pour cet exercice.<br>Suis les consignes techniques ci-dessous.</p></div>`;
+    c.innerHTML = `<div class="video-placeholder"><div style="font-size:40px" aria-hidden="true">🎬</div><p style="color:var(--text3);font-size:12px;text-align:center">Pas de vidéo pour cet exercice.<br>Suis les consignes techniques ci-dessous.</p></div>`;
   }
+}
+
+/* ===== JOURNAL DES SÉANCES ===== */
+function renderHistory() {
+  const sessions = Storage.getSessions(60);
+  document.getElementById('page-history').innerHTML = `<div class="page-header"><div style="display:flex;justify-content:space-between;align-items:center">
+    <div class="page-title">JOURNAL</div><button class="btn btn-ghost btn-sm" onclick="nav('more')" aria-label="Retour">← Retour</button></div>
+    <div class="page-sub">${sessions.length} séance${sessions.length > 1 ? 's' : ''} enregistrée${sessions.length > 1 ? 's' : ''}</div></div>
+  <div class="px">${sessions.length ? sessions.map(sess => {
+    const vol = Storage.sessionVolume(sess);
+    const nEx = (sess.exercises || []).length;
+    const dur = sess.duration ? Math.round(sess.duration / 60) + ' min' : '—';
+    return `<div class="card card-interactive fade-up" ${a11y('Séance du ' + new Date(sess.date).toLocaleDateString('fr-FR'))} onclick="haptic();showSessionDetail(${sess.id})">
+      <div style="display:flex;justify-content:space-between;align-items:center"><div><div style="font-size:14px;font-weight:600">${esc(sess.dayLabel || 'Séance')}</div>
+      <div style="font-size:11px;color:var(--text3)">${new Date(sess.date).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' })} · ${nEx} exos · ${dur}</div></div>
+      <div style="text-align:right"><div style="font-family:var(--font-display);font-size:18px;color:var(--accent)">${(vol / 1000).toFixed(1)}t</div><div style="font-size:10px;color:var(--text3)">RPE ${sess.sessionRpe || '—'}</div></div></div></div>`;
+  }).join('') : '<div class="empty-state"><span class="emoji">📒</span><p>Aucune séance encore. Lance ta première depuis le programme.</p></div>'}</div>`;
+}
+function showSessionDetail(id) {
+  const sess = Storage.getSession(id); if (!sess) return;
+  openSheet('generic-sheet', `<div class="sheet-handle"></div><div class="sheet-title">${esc(sess.dayLabel || 'Séance')}</div>
+    <div class="sheet-sub">${new Date(sess.date).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })} · RPE ${sess.sessionRpe || '—'}</div>
+    ${(sess.exercises || []).map(ex => { const e = EXERCISE_DB[ex.id]; return `<div class="card-sm"><div style="font-size:13px;font-weight:500">${esc(e?.name || ex.id)}</div>
+      <div style="font-size:11px;color:var(--text2);margin-top:4px">${(ex.sets || []).map(s => `${s.weight || 0}kg×${esc(s.reps || '?')}${s.done ? '✓' : ''}`).join(' · ')}</div>
+      ${ex.note ? `<div style="font-size:11px;color:var(--text3);margin-top:4px;font-style:italic">« ${esc(ex.note)} »</div>` : ''}</div>`; }).join('')}
+    ${sess.globalNote ? `<div class="feel-box"><p>${esc(sess.globalNote)}</p></div>` : ''}
+    <div style="display:flex;gap:6px;margin-top:10px"><button class="btn btn-outline" style="flex:1" onclick="closeSheet('generic-sheet')">Fermer</button>
+    <button class="btn btn-danger" onclick="if(confirm('Supprimer cette séance ?')){Storage.deleteSession(${id});closeSheet('generic-sheet');renderHistory();toast('Séance supprimée')}">Supprimer</button></div>`);
+}
+
+/* ===== OUTILS HALTÉRO (1RM, échauffement, disques) ===== */
+function renderTools() {
+  document.getElementById('page-tools').innerHTML = `<div class="page-header"><div style="display:flex;justify-content:space-between;align-items:center">
+    <div class="page-title">OUTILS</div><button class="btn btn-ghost btn-sm" onclick="nav('program')" aria-label="Retour">← Retour</button></div>
+    <div class="page-sub">Calculs utiles à la barre</div></div>
+  <div class="px">
+    <div class="card fade-up"><div class="input-label">Table des %1RM</div>
+      <div style="font-size:11px;color:var(--text2);margin-bottom:8px">Entre ton 1RM (ou une estimation) pour voir les charges par pourcentage.</div>
+      <input class="input" type="number" id="tool-1rm" placeholder="1RM en kg (ex. 100)" aria-label="1RM en kg" oninput="renderOneRMTable(+this.value)">
+      <div id="onerm-table" style="margin-top:8px"></div></div>
+
+    <div class="card fade-up"><div class="input-label">Échauffement en rampe</div>
+      <div style="font-size:11px;color:var(--text2);margin-bottom:8px">Séries d'approche vers ta charge de travail.</div>
+      <div class="input-grid-2"><input class="input input-sm" type="number" id="tool-work" placeholder="Charge de travail (kg)" aria-label="Charge de travail"><input class="input input-sm" type="number" id="tool-bar" value="20" placeholder="Barre (kg)" aria-label="Poids de la barre"></div>
+      <button class="btn btn-outline btn-full btn-sm" style="margin-top:8px" onclick="renderWarmupRamp()">Calculer</button>
+      <div id="warmup-ramp" style="margin-top:8px"></div></div>
+
+    <div class="card fade-up"><div class="input-label">Calculateur de disques</div>
+      <div style="font-size:11px;color:var(--text2);margin-bottom:8px">Quels disques charger de chaque côté (disques standard kg).</div>
+      <div class="input-grid-2"><input class="input input-sm" type="number" id="tool-plate-target" placeholder="Charge totale (kg)" aria-label="Charge totale"><input class="input input-sm" type="number" id="tool-plate-bar" value="20" placeholder="Barre (kg)" aria-label="Poids de la barre"></div>
+      <button class="btn btn-outline btn-full btn-sm" style="margin-top:8px" onclick="renderPlateMath()">Calculer</button>
+      <div id="plate-math" style="margin-top:8px"></div></div>
+  </div>`;
+}
+function renderOneRMTable(v) {
+  const el = document.getElementById('onerm-table'); if (!el) return;
+  if (!(v > 0)) { el.innerHTML = ''; return; }
+  el.innerHTML = Coach.oneRMTable(v).map(r => `<div style="display:flex;justify-content:space-between;font-size:12px;padding:5px 0;border-bottom:.5px solid var(--border)"><span style="color:var(--text2)">${r.pct}% · ~${r.reps} reps</span><span style="font-weight:600">${r.weight} kg</span></div>`).join('');
+}
+function renderWarmupRamp() {
+  const work = +document.getElementById('tool-work').value, bar = +document.getElementById('tool-bar').value || 20;
+  const el = document.getElementById('warmup-ramp');
+  const ramp = Coach.warmupRamp(work, bar);
+  el.innerHTML = ramp.length ? ramp.map(r => `<div style="display:flex;justify-content:space-between;font-size:12px;padding:5px 0;border-bottom:.5px solid var(--border)"><span style="color:var(--text2)">${esc(r.label)}</span><span style="font-weight:600">${r.weight} kg × ${r.reps}</span></div>`).join('') + `<div style="display:flex;justify-content:space-between;font-size:12px;padding:5px 0;color:var(--accent);font-weight:600"><span>Travail</span><span>${work} kg</span></div>` : '<div style="font-size:12px;color:var(--text3)">Charge trop proche de la barre.</div>';
+}
+function renderPlateMath() {
+  const target = +document.getElementById('tool-plate-target').value, bar = +document.getElementById('tool-plate-bar').value || 20;
+  const el = document.getElementById('plate-math');
+  const r = Coach.plateMath(target, bar);
+  if (!target) { el.innerHTML = ''; return; }
+  if (!r.plates.length) { el.innerHTML = `<div style="font-size:12px;color:var(--text3)">${target <= bar ? 'Charge ≤ barre.' : 'Rien à charger.'}</div>`; return; }
+  el.innerHTML = `<div style="font-size:12px;color:var(--text2);margin-bottom:6px">Par côté :</div><div class="muscle-list">${r.plates.map(p => `<span class="muscle-tag muscle-primary">${p} kg</span>`).join('')}</div>${r.ok ? '' : `<div style="font-size:11px;color:var(--gold);margin-top:6px">⚠️ Reste ${r.perSide}kg non chargeable avec des disques standard.</div>`}`;
 }
 
 /* ===== INIT ===== */
 function initApp() {
-  // migration silencieuse au premier chargement
   Storage.get();
+  if (Storage._corrupt) {
+    const snaps = Storage.listSnapshots();
+    setTimeout(() => toast(snaps.length ? '⚠️ Données illisibles — sauvegarde restaurée. Vérifie le profil.' : '⚠️ Données illisibles — profil réinitialisé.', 'error', 6000), 400);
+  }
   curDayIdx = todayDayIdx();
   nav('home');
+  registerSW();
+  // réveille le contexte audio au premier geste (iOS exige un geste utilisateur)
+  const wake = () => { try { Beeper._ensure() && Beeper.ctx && Beeper.ctx.resume && Beeper.ctx.resume(); } catch {} document.removeEventListener('touchstart', wake); document.removeEventListener('click', wake); };
+  document.addEventListener('touchstart', wake, { once: true });
+  document.addEventListener('click', wake, { once: true });
+}
+function registerSW() {
+  // Ne s'enregistre que sur http(s) — inopérant (sans erreur) en ouverture file://
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
 }
 document.addEventListener('DOMContentLoaded', initApp);

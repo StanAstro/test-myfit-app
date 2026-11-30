@@ -9,10 +9,11 @@ function startSession(dayIdx) {
   const day = week[dayIdx];
   const built = ProgramEngine.buildSession(day.template, curEquip);
   if (!built || !built.exercises.length) { toast('Aucun exercice pour ce matériel', 'warn'); return; }
+  const equipKey = Storage.equipKey(curEquip);
   curSession = {
     dayIdx, dayLabel: day.label, startTime: Date.now(), equip: [...curEquip],
     exercises: built.exercises.map(item => ({
-      id: item.id, equipKey: (curEquip[0] || 'default'),
+      id: item.id, equipKey,
       pattern: 'flat', sets: Coach.predictSets(item.id, 'flat'),
       note: '', expanded: false, slotLabel: item.slotLabel
     }))
@@ -27,16 +28,16 @@ function renderSession() {
   let html = `<div class="page-header"><div style="display:flex;justify-content:space-between;align-items:center">
     <div class="page-title" style="font-size:26px">${esc(day.label.toUpperCase())}</div>
     <div style="display:flex;align-items:center;gap:8px">
-      <div id="sess-elapsed" style="font-family:var(--font-display);font-size:20px;color:var(--accent)">00:00</div>
-      <button class="btn btn-outline btn-xs" onclick="haptic();showChronoHub()">⏱</button>
+      <div id="sess-elapsed" style="font-family:var(--font-display);font-size:20px;color:var(--accent)" aria-label="Durée de la séance">00:00</div>
+      <button class="btn btn-outline btn-xs" aria-label="Ouvrir les chronos" onclick="haptic();showChronoHub()">⏱</button>
     </div></div></div>
   <div class="px">
   <div id="rest-bar" class="rest-bar">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px">
       <span style="font-size:12px;color:var(--text2)">Repos</span>
       <div style="display:flex;align-items:center;gap:10px"><span id="rest-cd" class="rest-countdown">00:00</span>
-        <button class="btn btn-ghost btn-xs" onclick="RestTimer.add(15);">+15s</button>
-        <button class="btn btn-ghost btn-xs" onclick="stopRest()">✕</button></div></div>
+        <button class="btn btn-ghost btn-xs" aria-label="Ajouter 15 secondes" onclick="RestTimer.add(15);">+15s</button>
+        <button class="btn btn-ghost btn-xs" aria-label="Arrêter le repos" onclick="stopRest()">✕</button></div></div>
     <div class="prog-bg"><div class="prog-fill" id="rest-fill" style="width:100%"></div></div>
   </div>`;
 
@@ -55,7 +56,7 @@ function renderSession() {
       ${st.expanded ? `
       <div style="margin:10px 0 6px"><div class="input-label">Progression</div>
         <div class="pattern-chips">${['flat', 'ascending', 'descending', 'pyramid', 'drop'].map(p => `<div class="pattern-chip ${st.pattern === p ? 'active' : ''}" onclick="setPattern(${ei},'${p}')">${{ flat: 'Plat', ascending: 'Montée', descending: 'Descente', pyramid: 'Pyramide', drop: 'Drop' }[p]}</div>`).join('')}</div></div>
-      <div style="display:flex;gap:6px;margin:6px 0"><button class="btn btn-xs ${st.tempoTimer ? 'btn-primary' : 'btn-outline'}" onclick="toggleTempoTimer(${ei})">⏱ Chrono d'exécution ${st.tempoTimer ? 'ON' : 'OFF'}</button></div>
+      <div style="display:flex;gap:6px;margin:6px 0"><button class="btn btn-xs ${st.tempoTimer ? 'btn-primary' : 'btn-outline'}" onclick="toggleTempoTimer(${ei})">⏱ TUT ${st.tempoTimer ? 'ON' : 'OFF'}</button>${st.tempoTimer ? `<button class="btn btn-xs btn-gold" onclick="runTempoTimer(${ei})">▶ Chronométrer</button>` : ''}</div>
       <div class="series-header"><span></span><span>POIDS</span><span>REPS</span><span>RPE</span><span></span></div>
       <div class="series-grid" id="series-grid-${ei}">${st.sets.map((set, si) => seriesRow(ei, si, set)).join('')}</div>
       <div style="display:flex;gap:6px;margin-top:8px"><button class="btn btn-outline btn-sm" style="flex:1" onclick="addSet(${ei})">+ Série</button>${st.sets.length > 1 ? `<button class="btn btn-outline btn-sm" onclick="removeSet(${ei})">− Série</button>` : ''}</div>
@@ -81,7 +82,7 @@ function seriesRow(ei, si, set) {
     <input class="input-sm input" type="number" step="0.5" value="${set.weight || ''}" placeholder="kg" oninput="updateSet(${ei},${si},'weight',+this.value)" style="text-align:center;font-weight:500">
     <input class="input-sm input" type="text" value="${esc(set.reps || '')}" placeholder="reps" oninput="updateSet(${ei},${si},'reps',this.value)" style="text-align:center">
     <input class="input-sm input" type="number" min="1" max="10" value="${set.rpe || 7}" oninput="updateSet(${ei},${si},'rpe',+this.value)" style="text-align:center">
-    <button class="series-done-btn ${set.done ? 'checked' : ''}" onclick="haptic('medium');toggleSetDone(${ei},${si})">${set.done ? '✓' : ''}</button></div>`;
+    <button class="series-done-btn ${set.done ? 'checked' : ''}" aria-label="Valider la série ${si + 1}" aria-pressed="${set.done}" onclick="haptic('medium');toggleSetDone(${ei},${si})">${set.done ? '✓' : ''}</button></div>`;
 }
 function toggleExCard(ei) { if (!curSession) return; const n = document.getElementById(`ex-note-${ei}`); if (n) curSession.exercises[ei].note = n.value; curSession.exercises[ei].expanded = !curSession.exercises[ei].expanded; renderSession(); }
 function setPattern(ei, p) { haptic(); const st = curSession.exercises[ei]; st.pattern = p; st.sets = Coach.predictSets(st.id, p); renderSession(); }
@@ -94,7 +95,26 @@ function toggleSetDone(ei, si) {
   if (btn) { btn.classList.toggle('checked', set.done); btn.textContent = set.done ? '✓' : ''; }
   if (set.done && Storage.getSettings().restAutoStart) { const ex = EXERCISE_DB[st.id]; startRest(ex.rest || 90); }
 }
-function toggleTempoTimer(ei) { curSession.exercises[ei].tempoTimer = !curSession.exercises[ei].tempoTimer; if (curSession.exercises[ei].tempoTimer) { Stopwatch.reset(); Stopwatch.start(el => { const e = document.getElementById('sess-elapsed'); }); toast('Chrono d\'exécution : relance-le à chaque série', 'info'); } renderSession(); }
+function toggleTempoTimer(ei) {
+  const st = curSession.exercises[ei];
+  st.tempoTimer = !st.tempoTimer;
+  renderSession();
+  if (st.tempoTimer) toast('Chrono d\'exécution activé : touche ▶ au début de chaque série', 'info');
+}
+// Chrono d'exécution de série (time-under-tension) affiché dans une petite feuille
+function runTempoTimer(ei) {
+  Stopwatch.reset();
+  openSheet('generic-sheet', `<div class="sheet-handle"></div><div class="sheet-title">Temps sous tension</div>
+    <div class="sheet-sub">${esc(EXERCISE_DB[curSession.exercises[ei].id]?.name || '')}</div>
+    <div style="text-align:center"><div id="tut-display" style="font-family:var(--font-display);font-size:64px;color:var(--accent)">0.0s</div>
+    <div style="display:flex;gap:8px;margin-top:10px"><button class="btn btn-primary" style="flex:1" id="tut-toggle" onclick="tutToggle()">Démarrer</button><button class="btn btn-outline" onclick="Stopwatch.reset();document.getElementById('tut-display').textContent='0.0s'">Reset</button></div>
+    <div style="font-size:11px;color:var(--text3);margin-top:8px">Mesure la durée d'une série pour contrôler ton tempo (excentrique lent = plus de tension).</div></div>`);
+}
+function tutToggle() {
+  const btn = document.getElementById('tut-toggle');
+  if (Stopwatch.running) { Stopwatch.pause(); btn.textContent = 'Reprendre'; btn.className = 'btn btn-primary'; }
+  else { Stopwatch.start(el => { const d = document.getElementById('tut-display'); if (d) d.textContent = el.toFixed(1) + 's'; }); btn.textContent = 'Stop'; btn.className = 'btn btn-gold'; }
+}
 
 function startRest(sec) {
   const bar = document.getElementById('rest-bar'); if (bar) bar.classList.add('visible');
@@ -113,9 +133,17 @@ function finishSession() {
   const globalNote = document.getElementById('sess-global-note')?.value || '';
   const data = { dayIndex: curSession.dayIdx, dayLabel: curSession.dayLabel, duration: Math.round((Date.now() - curSession.startTime) / 1000), sessionRpe: rpe, globalNote, completed: true, equip: curSession.equip,
     exercises: curSession.exercises.map(st => ({ id: st.id, equipKey: st.equipKey, pattern: st.pattern, sets: st.sets, note: st.note })) };
-  Storage.logSession(data);
+  const res = Storage.logSession(data);
+  if (!res.ok) {
+    // La sauvegarde a échoué (quota plein ?). On NE perd PAS la séance : on propose un export immédiat.
+    toast('⚠️ Sauvegarde impossible (stockage plein). Exporte tes données !', 'error', 6000);
+    haptic('heavy');
+    return; // on garde curSession pour ne rien perdre
+  }
+  const newPRs = Storage.takeNewPRs();
   stopSessionTimer(); stopRest(); curSession = null;
-  toast('Séance enregistrée ✓ PR mis à jour', 'success'); haptic('success');
+  if (newPRs.length) { toast(`🏆 Nouveau record ! ${newPRs.length} PR battu${newPRs.length > 1 ? 's' : ''}`, 'success', 3500); haptic('success'); }
+  else { toast('Séance enregistrée ✓', 'success'); haptic('success'); }
   nav('home');
 }
 
@@ -194,7 +222,10 @@ function renderTrain() {
 /* ===== MORE HUB ===== */
 function renderMore() {
   const tiles = [
+    ['📒', 'Journal des séances', "nav('history')"],
     ['🏆', 'Records (PR)', "nav('prs')"],
+    ['📚', 'Bibliothèque', "nav('library')"],
+    ['🧮', 'Outils (1RM, disques)', "nav('tools')"],
     ['🥗', 'Nutrition', "nav('nutrition')"],
     ['🧠', 'Méditation', "nav('meditation')"],
     ['🛡️', 'Prévention', "nav('prevention')"],
@@ -204,7 +235,7 @@ function renderMore() {
     ['👤', 'Profil & données', "nav('profile')"]
   ];
   document.getElementById('page-more').innerHTML = `<div class="page-header"><div class="page-title">PLUS</div></div>
-  <div class="px"><div class="stats-row" style="grid-template-columns:1fr 1fr;gap:8px">${tiles.map(([ic, t, fn]) => `<div class="stat-box card-interactive" style="text-align:center;padding:18px 8px;cursor:pointer" onclick="haptic();${fn}"><div style="font-size:26px">${ic}</div><div class="stat-lbl" style="margin-top:6px;font-size:11px">${t}</div></div>`).join('')}</div></div>`;
+  <div class="px"><div class="stats-row" style="grid-template-columns:1fr 1fr;gap:8px">${tiles.map(([ic, t, fn]) => `<div class="stat-box card-interactive" ${a11y(t)} style="text-align:center;padding:18px 8px;cursor:pointer" onclick="haptic();${fn}"><div style="font-size:26px" aria-hidden="true">${ic}</div><div class="stat-lbl" style="margin-top:6px;font-size:11px">${t}</div></div>`).join('')}</div></div>`;
 }
 
 /* ===== PR (records à 3 niveaux) ===== */
@@ -225,10 +256,9 @@ function renderPRs() {
   for (const [muscle, list] of Object.entries(byMuscle)) {
     html += `<div class="section-label">${esc(muscle)}</div>`;
     list.sort((a, b) => b.pr.est1rm - a.pr.est1rm).forEach(({ pr, ex }) => {
-      const eq = EQUIPMENT_PROFILES[pr.equipKey];
-      html += `<div class="card-sm card-interactive" onclick="showPRHistory('${esc(pr.exId)}','${esc(pr.equipKey)}')">
+      html += `<div class="card-sm card-interactive" ${a11y(ex.name + ' record')} onclick="showPRHistory('${esc(pr.exId)}','${esc(pr.equipKey)}')">
         <div style="display:flex;justify-content:space-between;align-items:center">
-          <div><div style="font-size:13px;font-weight:500">${esc(ex.name)}</div><div style="font-size:10px;color:var(--text3)">${eq ? eq.icon + ' ' + esc(eq.label) : esc(pr.equipKey)} · ${fmtDate(pr.date)}</div></div>
+          <div><div style="font-size:13px;font-weight:500">${esc(ex.name)}</div><div style="font-size:10px;color:var(--text3)">${esc(Storage.equipLabel(pr.equipKey))} · ${fmtDate(pr.date)}</div></div>
           <div style="text-align:right"><div style="font-family:var(--font-display);font-size:22px;color:var(--accent)">${pr.weight}kg × ${pr.reps}</div><div style="font-size:10px;color:var(--text3)">1RM est. ${pr.est1rm}kg</div></div>
         </div></div>`;
     });
@@ -274,7 +304,7 @@ function saveAthleticPR(id, unit) { const v = +document.getElementById('ath-v').
 function showPRHistory(exId, eq) {
   const pr = Storage.getForcePRs()[exId + '|' + eq]; if (!pr) return;
   openSheet('generic-sheet', `<div class="sheet-handle"></div><div class="sheet-title">${esc(EXERCISE_DB[exId]?.name || exId)}</div>
-    <div class="sheet-sub">Historique des records · ${esc(EQUIPMENT_PROFILES[eq]?.label || eq)}</div>
+    <div class="sheet-sub">Historique des records · ${esc(Storage.equipLabel(eq))}</div>
     ${pr.history.slice().reverse().map(h => `<div class="card-sm" style="display:flex;justify-content:space-between"><span style="font-size:12px;color:var(--text2)">${fmtDate(h.date)}</span><span style="font-weight:600">${h.weight}kg × ${h.reps} <span style="color:var(--text3);font-size:11px">(1RM ${h.est1rm})</span></span></div>`).join('')}
     <button class="btn btn-outline btn-full" style="margin-top:10px" onclick="closeSheet('generic-sheet')">Fermer</button>`);
 }

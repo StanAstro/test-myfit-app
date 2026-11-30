@@ -48,11 +48,16 @@ function stripExports(src) {
   return out;
 }
 
-const css = read('src/app.css');
-const js = jsFiles.map(f => `\n/* ===== ${f} ===== */\n` + stripExports(read(f))).join('\n');
+function build() {
+  const css = read('src/app.css');
+  const js = jsFiles.map(f => `\n/* ===== ${f} ===== */\n` + stripExports(read(f))).join('\n');
+  let shell = read('src/shell.html');
+  shell = shell.replace('/*__CSS__*/', css).replace('/*__JS__*/', js);
+  fs.writeFileSync(path.join(root, 'index.html'), shell);
+  console.log('✓ index.html généré (' + (shell.length / 1024).toFixed(0) + ' Ko)');
+}
 
-let shell = read('src/shell.html');
-shell = shell.replace('/*__CSS__*/', css).replace('/*__JS__*/', js);
+module.exports = { stripExports, build };
 
-fs.writeFileSync(path.join(root, 'index.html'), shell);
-console.log('✓ index.html généré (' + (shell.length / 1024).toFixed(0) + ' Ko)');
+// Exécute le build seulement si lancé directement (pas au require depuis les tests)
+if (require.main === module) build();

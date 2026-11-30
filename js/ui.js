@@ -14,23 +14,41 @@ let charts = {};
 function haptic(t = 'light') { if (navigator.vibrate) { const p = { light: [8], medium: [18], heavy: [28, 8, 28], success: [8, 40, 8] }; navigator.vibrate(p[t] || [8]); } }
 function toast(msg, type = 'success', dur = 2500) {
   const c = { success: '#0fba82', error: '#f05050', info: '#4d9ef5', warn: '#f0a030' };
-  let el = document.getElementById('_toast'); if (!el) { el = document.createElement('div'); el.id = '_toast'; document.body.appendChild(el); }
+  let el = document.getElementById('_toast'); if (!el) { el = document.createElement('div'); el.id = '_toast'; el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite'); document.body.appendChild(el); }
   el.style.background = c[type] || c.success; el.style.color = '#fff'; el.textContent = msg;
   requestAnimationFrame(() => { el.style.opacity = '1'; el.style.transform = 'translateX(-50%) translateY(0)'; });
   clearTimeout(el._t); el._t = setTimeout(() => { el.style.opacity = '0'; el.style.transform = 'translateX(-50%) translateY(10px)'; }, dur);
 }
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])); }
+// a11y : rend un élément cliquable opérable au clavier (rôle bouton + Enter/Espace)
+function a11y(label) { return `role="button" tabindex="0" aria-label="${esc(label)}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}"`; }
 function fmtDate(iso) { return new Date(iso).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' }); }
 function todayDayIdx() { const d = new Date().getDay(); return d === 0 ? 6 : d - 1; }
 
 /* ===== SHEETS ===== */
-function openSheet(id, html) { const o = document.getElementById(id); const c = document.getElementById(id + '-content'); if (c && html != null) c.innerHTML = html; o.classList.add('open'); }
-function closeSheet(id) { document.getElementById(id).classList.remove('open'); if (id === 'chrono-sheet') { RestTimer.stop(); Stopwatch.reset(); IntervalTimer.stop(); HoldTimer.stop(); } }
+let _openSheetId = null, _lastFocus = null;
+function openSheet(id, html) {
+  const o = document.getElementById(id); const c = document.getElementById(id + '-content');
+  if (c && html != null) c.innerHTML = html;
+  o.setAttribute('role', 'dialog'); o.setAttribute('aria-modal', 'true');
+  o.classList.add('open'); _openSheetId = id; _lastFocus = document.activeElement;
+  // focus le premier élément focusable de la feuille
+  setTimeout(() => { const f = c && c.querySelector('button, [href], input, select, textarea, [tabindex]'); if (f) try { f.focus(); } catch {} }, 60);
+}
+function closeSheet(id) {
+  document.getElementById(id).classList.remove('open');
+  if (id === 'chrono-sheet') { RestTimer.stop(); Stopwatch.reset(); IntervalTimer.stop(); HoldTimer.stop(); }
+  if (id === 'generic-sheet') { HoldTimer.stop(); }
+  if (_openSheetId === id) _openSheetId = null;
+  if (_lastFocus) try { _lastFocus.focus(); } catch {}
+}
+// Escape ferme la feuille ouverte
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && _openSheetId) closeSheet(_openSheetId); });
 
 /* ===== NAVIGATION ===== */
 const PAGES = ['home', 'program', 'train', 'stats', 'more'];
 function nav(page) {
-  if (page !== 'session') AnimController?.stopAll?.();
+  if (page !== 'session') { AnimController?.stopAll?.(); if (typeof stopSessionTimer === 'function') stopSessionTimer(); }
   document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
   document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
   const el = document.getElementById('page-' + page); if (el) el.classList.add('active');
@@ -38,7 +56,8 @@ function nav(page) {
   curPage = page;
   const R = { home: renderHome, program: renderProgram, train: renderTrain, stats: renderStats, more: renderMore,
     nutrition: renderNutrition, mobility: renderMobility, posture: renderPosture, prevention: renderPrevention,
-    meditation: renderMeditation, prs: renderPRs, athletics: renderAthletics, profile: renderProfile };
+    meditation: renderMeditation, prs: renderPRs, athletics: renderAthletics, profile: renderProfile,
+    library: renderLibrary, history: renderHistory, tools: renderTools };
   if (R[page]) R[page]();
   window.scrollTo({ top: 0, behavior: 'instant' });
 }
@@ -51,7 +70,9 @@ function renderHome() {
   const week = Storage.getWeek();
   const todayP = week[dayIdx];
   const w = s.profile.weight, tgt = s.profile.targetWeight;
-  const pct = Math.max(0, Math.min(100, Math.round(((w - 65) / (tgt - 65)) * 100)));
+  const startW = (s.weightLog && s.weightLog.length) ? s.weightLog[0].weight : w;
+  const range = tgt - startW;
+  const pct = Math.abs(range) < 0.01 ? (w >= tgt ? 100 : 0) : Math.max(0, Math.min(100, Math.round(((w - startW) / range) * 100)));
   const toGain = Math.max(0, tgt - w).toFixed(1);
   const weekStart = new Date(d); weekStart.setDate(d.getDate() - ((d.getDay() + 6) % 7)); weekStart.setHours(0, 0, 0, 0);
   const doneSess = s.sessionLogs.filter(x => new Date(x.date) >= weekStart).length;
@@ -131,12 +152,13 @@ function renderHome() {
   buildWeekStrip('home-week', dayIdx, s.sessionLogs, weekStart);
 }
 function quickTile(icon, label, onclick) {
-  return `<div class="stat-box card-interactive" style="text-align:center;cursor:pointer" onclick="haptic();${onclick}">
-    <div style="font-size:22px">${icon}</div><div class="stat-lbl" style="margin-top:4px">${label}</div></div>`;
+  return `<div class="stat-box card-interactive" ${a11y(label)} style="text-align:center;cursor:pointer" onclick="haptic();${onclick}">
+    <div style="font-size:22px" aria-hidden="true">${icon}</div><div class="stat-lbl" style="margin-top:4px">${label}</div></div>`;
 }
 function buildFatigueTrack(cur) {
   const el = document.getElementById('fatigue-track'); if (!el) return;
-  el.innerHTML = Array.from({ length: 10 }, (_, i) => { const n = i + 1; const c = n <= cur ? (n <= 4 ? 'f-low' : n <= 7 ? 'f-mid' : 'f-high') : ''; return `<div class="fatigue-dot ${c}" onclick="haptic();setFatigue(${n})"></div>`; }).join('');
+  el.setAttribute('role', 'group'); el.setAttribute('aria-label', 'Niveau de fatigue de 1 à 10');
+  el.innerHTML = Array.from({ length: 10 }, (_, i) => { const n = i + 1; const c = n <= cur ? (n <= 4 ? 'f-low' : n <= 7 ? 'f-mid' : 'f-high') : ''; return `<div class="fatigue-dot ${c}" ${a11y('Fatigue ' + n + ' sur 10')} aria-pressed="${n <= cur}" onclick="haptic();setFatigue(${n})"></div>`; }).join('');
 }
 function setFatigue(n) { Storage.setFatigue(n); buildFatigueTrack(n); }
 function buildWeekStrip(id, todayIdx, logs, weekStart) {
@@ -146,8 +168,8 @@ function buildWeekStrip(id, todayIdx, logs, weekStart) {
     const done = logs.some(s => new Date(s.date) >= weekStart && s.dayIndex === i);
     const isToday = i === todayIdx;
     const icon = done ? '✓' : d.type === 'gym' ? '💪' : d.type === 'rugby' ? '🏉' : d.type === 'mobility' ? '🧘' : '😴';
-    return `<div class="week-day ${isToday ? 'today' : ''} ${d.type === 'rugby' ? 'rugby' : ''} ${done ? 'done' : ''}" onclick="haptic();curDayIdx=${i};nav('program')">
-      <div class="week-day-name">${esc(d.name.slice(0, 3))}</div><div class="week-day-icon">${icon}</div><div class="week-day-type">${esc(d.label.slice(0, 6))}</div></div>`;
+    return `<div class="week-day ${isToday ? 'today' : ''} ${d.type === 'rugby' ? 'rugby' : ''} ${done ? 'done' : ''}" ${a11y(d.name + ' : ' + d.label)} onclick="haptic();curDayIdx=${i};nav('program')">
+      <div class="week-day-name">${esc(d.name.slice(0, 3))}</div><div class="week-day-icon" aria-hidden="true">${icon}</div><div class="week-day-type">${esc(d.label.slice(0, 6))}</div></div>`;
   }).join('');
 }
 
@@ -159,8 +181,9 @@ function renderProgram() {
   const todayIdx = todayDayIdx();
   const weekStart = new Date(new Date().setHours(0, 0, 0, 0) - ((new Date().getDay() + 6) % 7) * 86400000);
 
-  let html = `<div class="page-header"><div class="page-title">PROGRAMME</div>
-    <div class="page-sub">Adapté à ton matériel, ta santé et ta fatigue</div></div>
+  let html = `<div class="page-header"><div style="display:flex;justify-content:space-between;align-items:flex-start">
+    <div><div class="page-title">PROGRAMME</div><div class="page-sub">Adapté à ton matériel, ta santé et ta fatigue</div></div>
+    <button class="btn btn-outline btn-xs" style="margin-top:6px" onclick="haptic();showWeekEditor()" aria-label="Modifier la semaine">✎ Semaine</button></div></div>
   <div class="week-strip" id="prog-week" style="margin-bottom:10px"></div>
   <div class="px">
   <div class="card fade-up">
@@ -178,16 +201,17 @@ function renderProgram() {
     html += `<div class="ai-insight fade-up"><div class="ai-insight-header"><div class="ai-pulse"></div><span class="ai-title">🧠 Coach (local, 0 donnée envoyée)</span></div><div class="ai-text">${esc(insight)}</div></div>`;
     if (built?.warmup && WARMUPS[built.warmup]) {
       const wu = WARMUPS[built.warmup];
-      html += `<div class="card card-interactive fade-up" onclick="showWarmup('${built.warmup}')">
-        <div style="display:flex;justify-content:space-between;align-items:center"><div><div style="font-size:14px;font-weight:600">🔥 ${esc(wu.label)}</div><div style="font-size:11px;color:var(--text3);margin-top:2px">${wu.items.length} étapes · voir le détail</div></div><span style="color:var(--text3)">›</span></div></div>`;
+      html += `<div class="card card-interactive fade-up" ${a11y('Échauffement : ' + wu.label)} onclick="showWarmup('${built.warmup}')">
+        <div style="display:flex;justify-content:space-between;align-items:center"><div><div style="font-size:14px;font-weight:600">🔥 ${esc(wu.label)}</div><div style="font-size:11px;color:var(--text3);margin-top:2px">${wu.items.length} étapes · voir le détail</div></div><span style="color:var(--text3)" aria-hidden="true">›</span></div></div>`;
     }
-    html += `<button class="btn btn-primary btn-full fade-up" style="margin:4px 0 12px" onclick="haptic('medium');startSession(${curDayIdx})">🏋 Démarrer cette séance</button>`;
+    html += `<button class="btn btn-primary btn-full fade-up" style="margin:4px 0 8px" onclick="haptic('medium');startSession(${curDayIdx})">🏋 Démarrer cette séance</button>
+    <div style="display:flex;gap:6px;margin-bottom:12px"><button class="btn btn-outline btn-sm fade-up" style="flex:1" onclick="haptic();nav('library')">📚 Bibliothèque</button><button class="btn btn-outline btn-sm fade-up" style="flex:1" onclick="haptic();nav('tools')">🧮 Outils</button></div>`;
     (built?.exercises || []).forEach((item, i) => {
       const ex = EXERCISE_DB[item.id]; if (!ex) return;
       const resolved = ProgramEngine.resolveForEquipment(item.id, curEquip);
       const pred = Coach.predictSets(item.id);
       const predMax = pred.length ? Math.max(...pred.map(s => s.weight || 0)) : 0;
-      html += `<div class="card card-interactive fade-up" style="animation-delay:${.04 * i}s" onclick="haptic();showExDetail('${item.id}')">
+      html += `<div class="card card-interactive fade-up" ${a11y(resolved.name)} style="animation-delay:${.04 * i}s" onclick="haptic();showExDetail('${item.id}')">
         <div style="font-size:9px;color:var(--text3);text-transform:uppercase;letter-spacing:.6px;margin-bottom:3px">${esc(item.slotLabel)}</div>
         <div style="display:flex;justify-content:space-between;align-items:flex-start">
           <div style="flex:1">
@@ -220,7 +244,7 @@ function renderProgram() {
 
 function equipmentPickerHTML() {
   return `<div class="card fade-up"><div class="input-label">Matériel disponible aujourd'hui</div>
-    <div class="pattern-chips">${Object.entries(EQUIPMENT_PROFILES).map(([k, v]) => `<div class="pattern-chip ${curEquip.includes(k) ? 'active' : ''}" onclick="toggleEquip('${k}')">${v.icon} ${esc(v.label)}</div>`).join('')}</div>
+    <div class="pattern-chips" role="group" aria-label="Matériel disponible">${Object.entries(EQUIPMENT_PROFILES).map(([k, v]) => `<div class="pattern-chip ${curEquip.includes(k) ? 'active' : ''}" ${a11y(v.label)} aria-pressed="${curEquip.includes(k)}" onclick="toggleEquip('${k}')">${v.icon} ${esc(v.label)}</div>`).join('')}</div>
     <div style="font-size:10px;color:var(--text3);margin-top:6px">La séance s'adapte automatiquement : exercices et variantes selon ce que tu as.</div></div>`;
 }
 function toggleEquip(k) {
@@ -237,4 +261,53 @@ function showWarmup(key) {
     <button class="btn btn-outline btn-full" style="margin-top:10px" onclick="closeSheet('generic-sheet')">Fermer</button>`);
 }
 
-/* ===== reste de l'UI dans ui2.js (session, timers, PR, routines, stats, nutrition, profile) ===== */
+/* ===== BIBLIOTHÈQUE D'EXERCICES (recherche + filtres) ===== */
+let libQuery = '', libCat = 'all', libEquip = 'all';
+function renderLibrary() {
+  const cats = ['all', ...Array.from(new Set(Object.values(EXERCISE_DB).map(e => e.category)))];
+  const catLabel = { all: 'Tous', force: 'Force', puissance: 'Puissance', pliometrie: 'Pliométrie', athletisme: 'Athlé', core: 'Core', mobilite: 'Mobilité', prevention: 'Prévention', posture: 'Posture', cardio: 'Cardio' };
+  const q = libQuery.toLowerCase();
+  const list = Object.entries(EXERCISE_DB).filter(([id, ex]) => {
+    if (libCat !== 'all' && ex.category !== libCat) return false;
+    if (libEquip !== 'all' && !(ex.equipmentProfiles || []).includes(libEquip) && !(ex.variants || []).some(v => (v.equipmentProfiles || []).includes(libEquip))) return false;
+    if (q && !(ex.name.toLowerCase().includes(q) || (ex.muscles || []).join(' ').toLowerCase().includes(q) || (ex.primaryMuscle || '').toLowerCase().includes(q))) return false;
+    return true;
+  });
+  document.getElementById('page-library').innerHTML = `<div class="page-header"><div style="display:flex;justify-content:space-between;align-items:center">
+    <div class="page-title">BIBLIOTHÈQUE</div><button class="btn btn-ghost btn-sm" onclick="nav('program')" aria-label="Retour">← Retour</button></div>
+    <div class="page-sub">${Object.keys(EXERCISE_DB).length} exercices · ${list.length} affichés</div></div>
+  <div class="px">
+    <input class="input" type="search" placeholder="🔍 Rechercher (nom, muscle…)" value="${esc(libQuery)}" aria-label="Rechercher un exercice" oninput="libQuery=this.value;renderLibrary();" style="margin-bottom:8px">
+    <div class="pattern-chips" role="group" aria-label="Filtrer par catégorie">${cats.map(c => `<div class="pattern-chip ${libCat === c ? 'active' : ''}" ${a11y(catLabel[c] || c)} aria-pressed="${libCat === c}" onclick="libCat='${c}';renderLibrary();">${catLabel[c] || c}</div>`).join('')}</div>
+    <div class="pattern-chips" role="group" aria-label="Filtrer par matériel"><div class="pattern-chip ${libEquip === 'all' ? 'active' : ''}" ${a11y('Tout matériel')} aria-pressed="${libEquip === 'all'}" onclick="libEquip='all';renderLibrary();">Tout matériel</div>${Object.entries(EQUIPMENT_PROFILES).map(([k, v]) => `<div class="pattern-chip ${libEquip === k ? 'active' : ''}" ${a11y(v.label)} aria-pressed="${libEquip === k}" onclick="libEquip='${k}';renderLibrary();">${v.icon} ${esc(v.label)}</div>`).join('')}</div>
+    <div style="margin-top:4px">${list.length ? list.map(([id, ex]) => `<div class="card-sm card-interactive" ${a11y(ex.name)} onclick="haptic();showExDetail('${id}')">
+      <div style="display:flex;justify-content:space-between;align-items:center"><div style="flex:1"><div style="font-size:13px;font-weight:500">${esc(ex.name)}</div>
+      <div style="font-size:10px;color:var(--text3)">${esc(ex.primaryMuscle)} · ${esc(catLabel[ex.category] || ex.category)}</div></div>
+      ${ex.kneeImpact === 'eleve' ? '<span class="badge badge-orange" style="font-size:9px">genou ⚠️</span>' : ''}</div></div>`).join('') : '<div class="empty-state"><span class="emoji">🔍</span><p>Aucun exercice ne correspond.</p></div>'}</div>
+  </div>`;
+}
+
+/* ===== ÉDITEUR DE SEMAINE ===== */
+function showWeekEditor() {
+  const week = Storage.getWeek();
+  const typeOpts = (sel) => ['rugby', 'gym', 'mobility', 'rest'].map(t => `<option value="${t}" ${t === sel ? 'selected' : ''}>${{ rugby: 'Rugby', gym: 'Salle', mobility: 'Mobilité', rest: 'Repos' }[t]}</option>`).join('');
+  const tplOpts = (sel) => ['', ...Object.keys(SESSION_TEMPLATES)].map(t => `<option value="${t}" ${t === sel ? 'selected' : ''}>${t ? SESSION_TEMPLATES[t].label : '—'}</option>`).join('');
+  openSheet('generic-sheet', `<div class="sheet-handle"></div><div class="sheet-title">Modifier la semaine</div>
+    <div class="sheet-sub">Choisis le type et, pour les jours salle, le modèle de séance.</div>
+    ${week.map((d, i) => `<div class="card-sm"><div style="font-weight:600;font-size:13px;margin-bottom:6px">${esc(d.name)}</div>
+      <div class="input-grid-2"><select class="input input-sm" id="wk-type-${i}" aria-label="Type ${esc(d.name)}" onchange="document.getElementById('wk-tpl-row-'+${i}).style.display=this.value==='gym'?'block':'none'">${typeOpts(d.type)}</select>
+      <input class="input input-sm" id="wk-label-${i}" value="${esc(d.label)}" aria-label="Libellé ${esc(d.name)}"></div>
+      <div id="wk-tpl-row-${i}" style="margin-top:6px;display:${d.type === 'gym' ? 'block' : 'none'}"><select class="input input-sm" id="wk-tpl-${i}" aria-label="Modèle ${esc(d.name)}">${tplOpts(d.template || '')}</select></div></div>`).join('')}
+    <div style="display:flex;gap:6px;margin-top:10px"><button class="btn btn-primary" style="flex:1" onclick="saveWeekEditor()">Enregistrer</button><button class="btn btn-outline" onclick="Storage.saveWeek(null);closeSheet('generic-sheet');toast('Semaine réinitialisée');renderProgram()">Réinitialiser</button></div>`);
+}
+function saveWeekEditor() {
+  const base = Storage.getWeek();
+  const week = base.map((d, i) => {
+    const type = document.getElementById('wk-type-' + i).value;
+    return { ...d, type, label: document.getElementById('wk-label-' + i).value || d.label, template: type === 'gym' ? (document.getElementById('wk-tpl-' + i).value || 'fullbody') : null };
+  });
+  const res = Storage.saveWeek(week);
+  if (res.ok === false) { toast('Échec de l\'enregistrement : ' + res.error, 'error'); return; }
+  closeSheet('generic-sheet'); toast('Semaine enregistrée ✓'); renderProgram();
+}
+

@@ -11,10 +11,13 @@ const Storage = {
   KEY: 'rugby_v4',
   LEGACY_KEY: 'rugby_v3',
 
+  _corrupt: false,
+  _lastError: null,
+
   get() {
     try {
       const r = localStorage.getItem(this.KEY);
-      if (r) return JSON.parse(r);
+      if (r) { const parsed = JSON.parse(r); this._corrupt = false; return parsed; }
       // migration depuis l'ancienne version si présente
       const legacy = localStorage.getItem(this.LEGACY_KEY);
       if (legacy) {
@@ -23,10 +26,57 @@ const Storage = {
         return migrated;
       }
       return this.defaults();
-    } catch { return this.defaults(); }
+    } catch (e) {
+      // Données corrompues : NE PAS écraser silencieusement. On met un drapeau
+      // pour que l'UI avertisse l'utilisateur et propose une restauration.
+      this._corrupt = true; this._lastError = e.message;
+      const snap = this._latestSnapshot();
+      if (snap) { try { return JSON.parse(snap); } catch {} }
+      return this.defaults();
+    }
   },
 
-  save(s) { try { localStorage.setItem(this.KEY, JSON.stringify(s)); return true; } catch { return false; } },
+  // save renvoie {ok, error}. Les appelants critiques vérifient le résultat.
+  save(s) {
+    try {
+      localStorage.setItem(this.KEY, JSON.stringify(s));
+      this._corrupt = false;
+      return { ok: true };
+    } catch (e) {
+      this._lastError = e.message;
+      // quota dépassé : tente de faire de la place en purgeant les vieux snapshots
+      if (/quota|exceeded/i.test(e.message || '')) {
+        this._pruneSnapshots(0);
+        try { localStorage.setItem(this.KEY, JSON.stringify(s)); return { ok: true, recovered: true }; } catch (e2) { this._lastError = e2.message; }
+      }
+      return { ok: false, error: e.message };
+    }
+  },
+
+  /* ----- SNAPSHOTS AUTOMATIQUES (filet de sécurité anti-perte) -----
+     À chaque séance terminée / import, on écrit une copie horodatée.
+     Clé: rugby_v4_snap_<timestamp>. On en garde 5 maximum. */
+  SNAP_PREFIX: 'rugby_v4_snap_',
+  _snapshotKeys() {
+    const keys = [];
+    for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith(this.SNAP_PREFIX)) keys.push(k); }
+    return keys.sort();
+  },
+  _latestSnapshot() { const k = this._snapshotKeys().pop(); return k ? localStorage.getItem(k) : null; },
+  _pruneSnapshots(keep = 5) { const keys = this._snapshotKeys(); while (keys.length > keep) { const k = keys.shift(); try { localStorage.removeItem(k); } catch {} } },
+  snapshot() {
+    try {
+      const data = localStorage.getItem(this.KEY);
+      if (!data) return;
+      localStorage.setItem(this.SNAP_PREFIX + Date.now(), data);
+      this._pruneSnapshots(5);
+    } catch { this._pruneSnapshots(2); }
+  },
+  listSnapshots() { return this._snapshotKeys().map(k => ({ key: k, date: new Date(+k.slice(this.SNAP_PREFIX.length)) })).reverse(); },
+  restoreSnapshot(key) { const d = localStorage.getItem(key); if (!d) return { ok: false, error: 'Introuvable' }; try { JSON.parse(d); localStorage.setItem(this.KEY, d); return { ok: true }; } catch (e) { return { ok: false, error: e.message }; } },
+
+  // Epley centralisé — une seule source de vérité
+  epley(weight, reps) { return Math.round((weight || 0) * (1 + (reps || 1) / 30) * 10) / 10; },
 
   defaults() {
     return {
@@ -62,27 +112,57 @@ const Storage = {
       deezerPlaylistUrl: old.profile.deezerPlaylistUrl ?? '',
       deezerPlaylistName: old.profile.deezerPlaylistName ?? d.profile.deezerPlaylistName
     });
+    if (old.profile?.health) d.profile.health = { ...d.profile.health, ...old.profile.health };
+    if (old.profile?.focus) d.profile.focus = old.profile.focus;
     if (Array.isArray(old.weightLog) && old.weightLog.length) d.weightLog = old.weightLog;
     if (Array.isArray(old.sessionLogs)) d.sessionLogs = old.sessionLogs;
     if (old.exerciseNotes) d.exerciseNotes = old.exerciseNotes;
     if (old.nutrition) d.nutrition = old.nutrition;
     if (typeof old.fatigue === 'number') d.fatigue = old.fatigue;
     if (Array.isArray(old.globalMemos)) d.globalMemos = old.globalMemos;
-    // reconstruire les PR force depuis l'historique migré
+    if (old.week) d.week = old.week;
+    if (old.prs) d.prs = old.prs;
+    if (old.athleticPRs) d.athleticPRs = old.athleticPRs;
+    if (Array.isArray(old.routineLog)) d.routineLog = old.routineLog;
+    if (old.settings) d.settings = { ...d.settings, ...old.settings };
+    // Reconstruit les PR force depuis l'historique de séances migré
+    d.prs = { ...this._rebuildPRsFromSessions(d.sessionLogs), ...d.prs };
     d._migratedFrom = 'v3';
     return d;
   },
 
+  // Reconstruit les meilleurs PR force à partir des séances (utilisé en migration)
+  _rebuildPRsFromSessions(sessions) {
+    const prs = {};
+    for (const sess of (sessions || [])) {
+      for (const ex of (sess.exercises || [])) {
+        const equipKey = ex.equipKey || 'default';
+        const key = ex.id + '|' + equipKey;
+        for (const set of (ex.sets || [])) {
+          const reps = parseInt(set.reps) || 0;
+          if (!(set.weight > 0 && reps > 0)) continue;
+          const est = this.epley(set.weight, reps);
+          if (!prs[key] || est > prs[key].est1rm) {
+            const hist = prs[key] ? prs[key].history : [];
+            hist.push({ date: sess.date, weight: set.weight, reps, est1rm: est });
+            prs[key] = { exId: ex.id, equipKey, weight: set.weight, reps, est1rm: est, date: sess.date, history: hist.slice(-50) };
+          }
+        }
+      }
+    }
+    return prs;
+  },
+
   /* ----- WEIGHT ----- */
-  logWeight(w) { const s = this.get(); s.weightLog.push({ date: new Date().toISOString(), weight: w }); s.profile.weight = w; this.save(s); },
+  logWeight(w) { const s = this.get(); s.weightLog.push({ date: new Date().toISOString(), weight: w }); s.profile.weight = w; return this.save(s); },
 
   /* ----- PROFILE ----- */
   getProfile() { return this.get().profile; },
-  saveProfile(p) { const s = this.get(); s.profile = { ...s.profile, ...p }; this.save(s); },
+  saveProfile(p) { const s = this.get(); s.profile = { ...s.profile, ...p }; return this.save(s); },
 
   /* ----- WEEK (programme) ----- */
   getWeek() { const s = this.get(); return s.week || DEFAULT_WEEK; },
-  saveWeek(w) { const s = this.get(); s.week = w; this.save(s); },
+  saveWeek(w) { const s = this.get(); s.week = w; return this.save(s); },
 
   /* ----- SESSIONS ----- */
   logSession(data) {
@@ -96,10 +176,12 @@ const Storage = {
         s.exerciseNotes[ex.id].unshift({ date: new Date().toISOString(), text: ex.note, sessionId: entry.id });
       }
       // auto-détection des PR force depuis les séries validées
+      this._newPRs = this._newPRs || [];
       this._autoPR(s, ex);
     }
-    this.save(s);
-    return entry.id;
+    const res = this.save(s);
+    if (res.ok) this.snapshot();   // filet de sécurité après chaque séance
+    return { id: entry.id, ...res };
   },
 
   _autoPR(s, ex) {
@@ -109,27 +191,39 @@ const Storage = {
     if (!done.length) return;
     for (const set of done) {
       const reps = parseInt(set.reps) || 1;
-      const est = Math.round(set.weight * (1 + reps / 30) * 10) / 10; // Epley
+      const est = this.epley(set.weight, reps);
       const cur = s.prs[key];
       if (!cur || est > cur.est1rm) {
         const hist = cur ? cur.history : [];
         hist.push({ date: new Date().toISOString(), weight: set.weight, reps, est1rm: est });
         s.prs[key] = { exId: ex.id, equipKey, weight: set.weight, reps, est1rm: est, date: new Date().toISOString(), history: hist.slice(-50) };
+        this._newPRs.push({ exId: ex.id, weight: set.weight, reps, est });
       }
     }
   },
+  takeNewPRs() { const p = this._newPRs || []; this._newPRs = []; return p; },
 
   /* ----- PR FORCE (manuel + auto) ----- */
-  equipKeyFor(exId, equipProfile) { return equipProfile || 'default'; },
+  // Clé matériel canonique : tri + jointure (même format partout → pas de doublon de PR)
+  equipKey(profiles) {
+    if (!profiles) return 'default';
+    const arr = Array.isArray(profiles) ? profiles : [profiles];
+    return arr.length ? [...arr].sort().join('+') : 'default';
+  },
+  // Libellé lisible pour une clé matériel (gère les clés composées "a+b")
+  equipLabel(key) {
+    if (!key || key === 'default') return 'Standard';
+    return key.split('+').map(k => (typeof EQUIPMENT_PROFILES !== 'undefined' && EQUIPMENT_PROFILES[k]) ? EQUIPMENT_PROFILES[k].label : k).join(' + ');
+  },
   setForcePR(exId, equipKey, weight, reps) {
     const s = this.get();
     const key = exId + '|' + (equipKey || 'default');
-    const est = Math.round(weight * (1 + reps / 30) * 10) / 10;
+    const est = this.epley(weight, reps);
     const cur = s.prs[key];
     const hist = cur ? cur.history : [];
     hist.push({ date: new Date().toISOString(), weight, reps, est1rm: est });
     s.prs[key] = { exId, equipKey: equipKey || 'default', weight, reps, est1rm: est, date: new Date().toISOString(), history: hist.slice(-50) };
-    this.save(s);
+    return this.save(s);
   },
   getForcePRs() { return this.get().prs; },
   getForcePRsForExercise(exId) {
@@ -164,6 +258,12 @@ const Storage = {
     const weights = (last.sets || []).map(s => s.weight || 0).filter(w => w > 0);
     return weights.length ? Math.max(...weights) : null;
   },
+
+  /* ----- SESSION HISTORY (journal) ----- */
+  getSessions(limit = 60) { return this.get().sessionLogs.slice(0, limit); },
+  getSession(id) { return this.get().sessionLogs.find(s => s.id === id) || null; },
+  deleteSession(id) { const s = this.get(); s.sessionLogs = s.sessionLogs.filter(x => x.id !== id); return this.save(s); },
+  sessionVolume(sess) { return (sess.exercises || []).reduce((a, ex) => a + (ex.sets || []).reduce((b, set) => b + (set.done ? (set.weight || 0) * (parseInt(set.reps) || 0) : 0), 0), 0); },
 
   /* ----- NOTES ----- */
   getExNotes(exId) { return (this.get().exerciseNotes[exId] || []).slice(0, 20); },
@@ -226,24 +326,36 @@ const Storage = {
         globalMemos: [...(inc.globalMemos || []), ...cur.globalMemos].slice(0, 200),
         routineLog: [...(inc.routineLog || []), ...cur.routineLog].slice(0, 300)
       };
-      this.save(merged);
+      this.snapshot();
+      const res = this.save(merged);
+      if (!res.ok) return { ok: false, error: res.error };
       return { ok: true, added: { sessions: newSess.length, weights: newW.length } };
     } catch (e) { return { ok: false, error: e.message }; }
   },
-  importReplace(json) { try { const inc = JSON.parse(json); if (!inc.profile) return { ok: false, error: 'Fichier invalide' }; this.save(inc); return { ok: true }; } catch (e) { return { ok: false, error: e.message }; } },
-  reset() { localStorage.removeItem(this.KEY); location.reload(); }
+  importReplace(json) { try { const inc = JSON.parse(json); if (!inc.profile) return { ok: false, error: 'Fichier invalide' }; this.snapshot(); return this.save(inc); } catch (e) { return { ok: false, error: e.message }; } },
+  reset() { this.snapshot(); localStorage.removeItem(this.KEY); location.reload(); }
 };
 
 /* ---------------------------------------------------------------
    PROGRAM ENGINE — génère une séance selon template + matériel + santé
    --------------------------------------------------------------- */
 const ProgramEngine = {
-  // Sélectionne les exercices d'un template filtrés par matériel dispo et santé
+  // Compte combien de fois chaque exercice a été fait récemment (pour la rotation)
+  _recentUsage(lookback = 8) {
+    const counts = {};
+    for (const sess of Storage.getSessions(lookback)) {
+      for (const ex of (sess.exercises || [])) counts[ex.id] = (counts[ex.id] || 0) + 1;
+    }
+    return counts;
+  },
+  // Sélectionne les exercices d'un template filtrés par matériel dispo et santé.
+  // rotate: décale le choix pour varier d'une séance à l'autre (anti-monotonie).
   buildSession(templateKey, equipProfiles, opts = {}) {
     const tpl = SESSION_TEMPLATES[templateKey];
     if (!tpl) return null;
     const profile = Storage.getProfile();
     const osgood = profile.health?.osgood;
+    const usage = opts.rotate === false ? {} : this._recentUsage();
     const picks = [];
     const used = new Set();
     for (const slot of tpl.slots) {
@@ -253,32 +365,24 @@ const ProgramEngine = {
         const ex = EXERCISE_DB[id];
         if (used.has(id)) return false;
         if (!filter(ex)) return false;
-        // matériel : l'exercice ou une de ses variantes doit matcher le matériel dispo
         const exProfiles = ex.equipmentProfiles || [];
         const matchDirect = exProfiles.some(p => equipProfiles.includes(p));
         const matchVariant = (ex.variants || []).some(v => (v.equipmentProfiles || []).some(p => equipProfiles.includes(p)));
         return matchDirect || matchVariant;
       });
-      // tri : si Osgood, pénalise l'impact genou élevé (le garde en dernier recours)
+      // Score composite : impact genou (si Osgood) puis fraîcheur (moins vu récemment = prioritaire)
+      const kneeScore = ex => ({ faible: 0, modere: 1, eleve: 2 }[ex.kneeImpact] ?? 1);
       candidates.sort((a, b) => {
         const ea = EXERCISE_DB[a], eb = EXERCISE_DB[b];
-        if (osgood) {
-          const score = ex => ({ faible: 0, modere: 1, eleve: 2 }[ex.kneeImpact] ?? 1);
-          const d = score(ea) - score(eb);
-          if (d !== 0) return d;
-        }
-        return 0;
+        if (osgood) { const d = kneeScore(ea) - kneeScore(eb); if (d !== 0) return d; }
+        const u = (usage[a] || 0) - (usage[b] || 0);      // le moins utilisé d'abord → rotation
+        if (u !== 0) return u;
+        return a.localeCompare(b);                          // stable
       });
       const chosen = candidates.slice(0, slot.pick);
-      chosen.forEach(id => {
-        used.add(id);
-        picks.push({ id, slotLabel: slot.label, role: slot.role });
-      });
+      chosen.forEach(id => { used.add(id); picks.push({ id, slotLabel: slot.label, role: slot.role }); });
     }
-    return {
-      templateKey, label: tpl.label, warmup: tpl.warmup,
-      exercises: picks.map(p => ({ ...p, equipProfiles }))
-    };
+    return { templateKey, label: tpl.label, warmup: tpl.warmup, exercises: picks.map(p => ({ ...p, equipProfiles })) };
   },
 
   // Résout quel "affichage" montrer pour un exercice selon le matériel (exercice de base ou variante)
@@ -298,7 +402,7 @@ const ProgramEngine = {
    100% sur l'appareil, aucune donnée transmise.
    --------------------------------------------------------------- */
 const Coach = {
-  // Prédit des séries pour un exercice (EMA + vélocité + RPE + fatigue)
+  // Prédit des séries pour un exercice (EMA + vélocité + RPE + fatigue + deload)
   predictSets(exId, pattern = 'flat') {
     const ex = EXERCISE_DB[exId];
     if (!ex) return [];
@@ -317,19 +421,50 @@ const Coach = {
       baseWeight = Math.round((ema + vel * rpeMult * fatigMult) / step) * step;
       baseWeight = Math.max(ex.baseWeight || 0, baseWeight);
     }
+    // DELOAD : si détecté, on applique réellement -10% aux charges prescrites
+    if (step > 0 && this.shouldDeload(Storage.getSessions(6))) {
+      baseWeight = Math.max(ex.baseWeight || 0, Math.round((baseWeight * 0.9) / step) * step);
+    }
     const sets = parseInt(ex.sets) || 4;
     const reps = ex.reps;
-    const mk = (w, r) => ({ weight: Math.max(0, w), reps: r, rpe: 7, done: false });
+    const repsPlus = n => { const base = parseInt(reps); return Number.isFinite(base) ? String(base + n) : reps; };
+    const mk = (w, r) => ({ weight: Math.max(0, w || 0), reps: r, rpe: 7, done: false });
     switch (pattern) {
       case 'pyramid': { const mid = Math.ceil(sets / 2); return Array.from({ length: sets }, (_, i) => { const dd = Math.abs(i - (mid - 1)); const w = step ? Math.round((baseWeight * (1 - dd * 0.07)) / step) * step : 0; return mk(Math.max(ex.baseWeight || 0, w), reps); }); }
       case 'ascending': return Array.from({ length: sets }, (_, i) => { const w = step ? Math.round((baseWeight * (0.82 + i * 0.06)) / step) * step : 0; return mk(Math.max(ex.baseWeight || 0, w), reps); });
       case 'descending': return Array.from({ length: sets }, (_, i) => { const w = step ? Math.round((baseWeight * (1 - i * 0.06)) / step) * step : 0; return mk(Math.max(ex.baseWeight || 0, w), reps); });
-      case 'drop': return Array.from({ length: sets }, (_, i) => { const last = i === sets - 1; const w = last && step ? Math.round(baseWeight * 0.75 / step) * step : baseWeight; const r = last ? String((parseInt(reps) || 8) + 4) : reps; return mk(Math.max(ex.baseWeight || 0, w), r); });
+      case 'drop': return Array.from({ length: sets }, (_, i) => { const last = i === sets - 1; const w = last && step ? Math.round(baseWeight * 0.75 / step) * step : baseWeight; const r = last ? repsPlus(4) : reps; return mk(Math.max(ex.baseWeight || 0, w), r); });
       default: return Array.from({ length: sets }, () => mk(baseWeight, reps));
     }
   },
 
-  est1RM(weight, reps) { return Math.round(weight * (1 + reps / 30) * 10) / 10; },
+  est1RM(weight, reps) { return Storage.epley(weight, reps); },
+
+  /* ----- OUTILS HALTÉRO ----- */
+  // Table des %1RM (standard) : poids & reps estimées par pourcentage
+  oneRMTable(est1rm) {
+    const rows = [[100, 1], [95, 2], [90, 4], [85, 6], [80, 8], [75, 10], [70, 12], [65, 15], [60, 18]];
+    return rows.map(([pct, reps]) => ({ pct, reps, weight: Math.round((est1rm * pct / 100) * 2) / 2 }));
+  },
+  // Séries d'échauffement en rampe vers une charge de travail (barre + paliers)
+  warmupRamp(workWeight, bar = 20) {
+    if (!(workWeight > bar)) return [];
+    const steps = [[0.4, 5], [0.6, 3], [0.8, 2], [0.9, 1]];
+    const out = [{ label: 'Barre à vide', weight: bar, reps: 8 }];
+    for (const [pct, reps] of steps) {
+      const w = Math.max(bar, Math.round((workWeight * pct) / 2.5) * 2.5);
+      if (w < workWeight && w > bar) out.push({ label: Math.round(pct * 100) + '%', weight: w, reps });
+    }
+    return out;
+  },
+  // Calculateur de disques : quels disques par côté pour une charge donnée
+  plateMath(target, bar = 20, available = [25, 20, 15, 10, 5, 2.5, 1.25]) {
+    let perSide = (target - bar) / 2;
+    if (perSide < 0) return { ok: false, perSide: 0, plates: [], note: 'Charge < barre' };
+    const plates = [];
+    for (const p of available) { while (perSide >= p - 1e-9) { plates.push(p); perSide = Math.round((perSide - p) * 100) / 100; } }
+    return { ok: Math.abs(perSide) < 1e-6, perSide: perSide, plates, bar };
+  },
 
   shouldDeload(sessions) {
     if (!sessions || sessions.length < 4) return false;
