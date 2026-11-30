@@ -254,7 +254,7 @@ function renderProgram() {
 
   if (d.type === 'gym') {
     html += equipmentPickerHTML();
-    const built = ProgramEngine.buildSession(d.template, curEquip);
+    const built = getProgramPlan(curDayIdx, d.template);
     const insight = Coach.sessionInsight(d.template, curEquip);
     html += `<div class="ai-insight fade-up"><div class="ai-insight-header"><div class="ai-pulse"></div><span class="ai-title">🧠 Coach (local, 0 donnée envoyée)</span></div><div class="ai-text">${esc(insight)}</div></div>`;
     if (built?.warmup && WARMUPS[built.warmup]) {
@@ -266,20 +266,23 @@ function renderProgram() {
     <div style="display:flex;gap:6px;margin-bottom:12px"><button class="btn btn-outline btn-sm fade-up" style="flex:1" onclick="haptic();nav('library')">📚 Bibliothèque</button><button class="btn btn-outline btn-sm fade-up" style="flex:1" onclick="haptic();nav('tools')">🧮 Outils</button></div>`;
     (built?.exercises || []).forEach((item, i) => {
       const ex = EXERCISE_DB[item.id]; if (!ex) return;
-      const resolved = ProgramEngine.resolveForEquipment(item.id, curEquip);
+      const resolved = ProgramEngine.resolveForEquipment(item.id, curEquip, item.variantIdx);
       const pred = Coach.predictSets(item.id);
       const predMax = pred.length ? Math.max(...pred.map(s => s.weight || 0)) : 0;
-      html += `<div class="card card-interactive fade-up" ${a11y(resolved.name)} style="animation-delay:${.04 * i}s" onclick="haptic();showExDetail('${item.id}')">
-        <div class="ex-row-head" style="margin-bottom:3px"><span class="ex-num">${i + 1}</span><span style="font-size:9px;color:var(--text3);text-transform:uppercase;letter-spacing:.6px">${esc(item.slotLabel)}</span></div>
+      const swapped = !!item.swappedFrom;
+      html += `<div class="card fade-up" style="animation-delay:${.04 * i}s">
+        <div class="ex-row-head" style="margin-bottom:3px"><span class="ex-num">${i + 1}</span><span style="font-size:9px;color:var(--text3);text-transform:uppercase;letter-spacing:.6px">${esc(item.slotLabel)}</span>${swapped ? '<span class="chip-done">remplacé</span>' : ''}</div>
         <div style="display:flex;justify-content:space-between;align-items:flex-start">
-          <div style="flex:1">
+          <div style="flex:1;cursor:pointer" ${a11y('Détails ' + resolved.name)} onclick="haptic();showExDetail('${item.id}')">
             <div style="font-size:14px;font-weight:500">${esc(resolved.name)} ${resolved.isVariant ? '<span class="badge badge-blue" style="font-size:9px">variante</span>' : ''}</div>
             <div style="font-size:11px;color:var(--text2);margin-top:2px">${esc(ex.sets)}×${esc(ex.reps)} · ${ex.rest}s · ${esc(ex.tempo)}</div>
             <div class="muscle-list">${ex.muscles.slice(0, 3).map(m => `<span class="muscle-tag ${m === ex.primaryMuscle ? 'muscle-primary' : ''}">${esc(m)}</span>`).join('')}</div>
             ${ex.kneeImpact === 'eleve' && Storage.getProfile().health?.osgood ? `<div style="font-size:10px;color:var(--gold);margin-top:4px">⚠️ Genou : ${esc(ex.osgoodNote).slice(0, 80)}…</div>` : ''}
           </div>
-          <div style="text-align:right;margin-left:10px;flex-shrink:0"><div style="font-size:9px;color:var(--text3)">prédit</div><div style="font-family:var(--font-display);font-size:22px;color:var(--accent)">${predMax > 0 ? predMax + 'kg' : 'PDC'}</div></div>
-        </div></div>`;
+          <div style="text-align:right;margin-left:10px;flex-shrink:0"><div style="font-size:9px;color:var(--text3)">repère</div><div style="font-family:var(--font-display);font-size:22px;color:var(--accent)">${predMax > 0 ? predMax + 'kg' : 'PDC'}</div><div style="font-size:8px;color:var(--text4)">méthode choisie en séance</div></div>
+        </div>
+        <button class="btn btn-outline btn-sm btn-full" style="margin-top:8px" ${a11y('Remplacer ' + resolved.name)} onclick="event.stopPropagation();haptic();showSwap('program',${i})">⇄ Remplacer / alternative</button>
+      </div>`;
     });
   } else if (d.type === 'rugby') {
     html += `<div class="card fade-up"><div style="font-size:15px;font-weight:500;margin-bottom:8px">🏉 Entraînement club</div>
@@ -309,7 +312,74 @@ function toggleEquip(k) {
   haptic();
   if (curEquip.includes(k)) { if (curEquip.length > 1) curEquip = curEquip.filter(x => x !== k); }
   else curEquip.push(k);
+  curPlan = null;          // le matériel a changé → on régénère le plan
   renderProgram();
+}
+
+/* ===== PLAN DE SÉANCE (stable + remplaçable) =====
+   Construit une fois par jour/matériel ; conserve les remplacements/variantes choisis
+   pour que l'affichage du programme ET la séance lancée soient identiques. */
+let curPlan = null;   // { dayIdx, template, equipKey, equip, exercises:[{id, role, slotLabel, variantIdx}] }
+function getProgramPlan(dayIdx, template) {
+  const equipKey = Storage.equipKey(curEquip);
+  if (curPlan && curPlan.dayIdx === dayIdx && curPlan.template === template && curPlan.equipKey === equipKey) return curPlan;
+  const built = ProgramEngine.buildSession(template, curEquip);
+  curPlan = {
+    dayIdx, template, equipKey, equip: [...curEquip],
+    warmup: built?.warmup,
+    exercises: (built?.exercises || []).map(it => ({ id: it.id, role: it.role, slotLabel: it.slotLabel, variantIdx: null }))
+  };
+  return curPlan;
+}
+
+/* ===== REMPLACER UN EXERCICE (programme ou séance) =====
+   context: 'program' (modifie curPlan) | 'session' (modifie curSession) */
+function showSwap(context, idx) {
+  const item = context === 'session' ? curSession.exercises[idx] : curPlan.exercises[idx];
+  const equip = context === 'session' ? curSession.equip : curEquip;
+  const ex = EXERCISE_DB[item.id]; if (!ex) return;
+  const { variants, swaps } = ProgramEngine.alternativesFor(item.id, item.role, equip);
+  const osgood = Storage.getProfile().health?.osgood;
+  const kneeBadge = e => e.kneeImpact === 'eleve' ? '<span class="badge badge-orange" style="font-size:9px">genou ⚠️</span>' : e.kneeImpact === 'faible' ? '<span class="badge badge-green" style="font-size:9px">genou ✓</span>' : '';
+  let html = `<div class="sheet-handle"></div><div class="sheet-title">Remplacer l'exercice</div>
+    <div class="sheet-sub">${esc(ex.name)} · blessé, gêné, ou envie de changer ? Choisis une option.</div>`;
+  // Option : revenir à l'exercice d'origine si déjà remplacé
+  if (item.swappedFrom) html += `<button class="btn btn-ghost btn-full btn-sm" style="margin-bottom:10px" onclick="applySwap('${context}',${idx},'restore')">↩︎ Revenir à « ${esc(EXERCISE_DB[item.swappedFrom]?.name || '')} »</button>`;
+  if (variants.length) {
+    html += `<div class="section-label">Variantes (même mouvement)</div>`;
+    html += variants.map(v => `<div class="card-sm card-interactive" ${a11y('Variante ' + v.name)} onclick="applySwap('${context}',${idx},'variant',${v.index})">
+      <div style="display:flex;justify-content:space-between;align-items:center"><div><div style="font-size:13px;font-weight:500">${esc(v.name)}</div>
+      <div style="font-size:10px;color:var(--text3)">${(v.equipmentProfiles || []).map(p => EQUIPMENT_PROFILES[p]?.label || p).join(', ')}</div></div>
+      ${item.variantIdx === v.index ? '<span class="chip-done">actuel</span>' : '<span style="color:var(--text3)">›</span>'}</div></div>`).join('');
+  }
+  if (swaps.length) {
+    html += `<div class="section-label">Autres exercices équivalents${osgood ? ' (genou-friendly en premier)' : ''}</div>`;
+    html += swaps.slice(0, 10).map(id => { const e = EXERCISE_DB[id]; return `<div class="card-sm card-interactive" ${a11y('Remplacer par ' + e.name)} onclick="applySwap('${context}',${idx},'exercise','${id}')">
+      <div style="display:flex;justify-content:space-between;align-items:center"><div style="flex:1"><div style="font-size:13px;font-weight:500">${esc(e.name)} ${kneeBadge(e)}</div>
+      <div style="font-size:10px;color:var(--text3)">${esc(e.primaryMuscle)} · ${esc(e.sets)}×${esc(e.reps)}</div></div><span style="color:var(--text3)">›</span></div></div>`; }).join('');
+  }
+  if (!variants.length && !swaps.length) html += `<div class="empty-state"><span class="emoji">🤷</span><p>Aucune alternative trouvée pour ce mouvement avec ton matériel.</p></div>`;
+  html += `<button class="btn btn-outline btn-full" style="margin-top:12px" onclick="closeSheet('generic-sheet')">Annuler</button>`;
+  openSheet('generic-sheet', html);
+}
+function applySwap(context, idx, kind, arg) {
+  if (context === 'program' && !curPlan) { const wk = Storage.getWeek()[curDayIdx]; if (wk) getProgramPlan(curDayIdx, wk.template); }
+  if (context === 'session' && !curSession) return;
+  const list = context === 'session' ? curSession && curSession.exercises : curPlan && curPlan.exercises;
+  if (!list || !list[idx]) return;
+  const target = list[idx];
+  if (kind === 'variant') {
+    target.variantIdx = (target.variantIdx === arg) ? null : arg;   // retoggle = retire la variante
+  } else if (kind === 'exercise') {
+    if (!target.swappedFrom) target.swappedFrom = target.id;         // mémorise l'original
+    target.id = arg; target.variantIdx = null;
+    if (context === 'session') { target.sets = Coach.schemeSets(arg, target.pattern || 'straight'); }
+  } else if (kind === 'restore') {
+    if (target.swappedFrom) { target.id = target.swappedFrom; target.swappedFrom = null; target.variantIdx = null; if (context === 'session') target.sets = Coach.schemeSets(target.id, target.pattern || 'straight'); }
+  }
+  haptic('medium'); closeSheet('generic-sheet');
+  toast('Exercice remplacé ✓', 'success', 1500);
+  if (context === 'session') renderSession(); else renderProgram();
 }
 function showWarmup(key) {
   const wu = WARMUPS[key]; if (!wu) return;

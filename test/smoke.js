@@ -87,6 +87,8 @@ try { vm.runInContext("showWeekEditor(); saveWeekEditor();", ctx); console.log('
 // equipKey consistency : auto-PR et PR manuel doivent produire la même clé pour le même matériel
 try { vm.runInContext("if(Storage.equipKey(['salle'])!=='salle')throw new Error('single'); if(Storage.equipKey(['salle','maison-halteres'])!=='maison-halteres+salle')throw new Error('multi:'+Storage.equipKey(['salle','maison-halteres'])); if(Storage.equipLabel('maison-halteres+salle').indexOf('+')<0)throw new Error('label');", ctx); console.log('✓ equipKey/equipLabel consistency'); } catch (e) { console.log('✗ equipKey:', e.message); fails++; }
 try { vm.runInContext("showSessionDetail(Storage.getSessions(1)[0] ? Storage.getSessions(1)[0].id : 0);", ctx); console.log('✓ session detail'); } catch (e) { console.log('✗ session detail:', e.message); fails++; }
+// Guide nutrition autour de la séance
+try { vm.runInContext("nav('nutrition'); showNutritionGuide();", ctx); const n = JSON.parse(vm.runInContext("JSON.stringify(NUTRITION_TIMING.blocks.map(b=>b.key))", ctx)); if (n.join(',') !== 'before,during,after') throw new Error('blocs: ' + n); console.log('✓ guide nutrition (avant/pendant/après)'); } catch (e) { console.log('✗ nutrition guide:', e.message); fails++; }
 // Composition corporelle : saisie + rendu + science
 try { vm.runInContext("Storage.saveProfile({age:25,sex:'M',neck:38,waist:80,restingHR:55}); Storage.logBody({weight:75,neck:38,waist:80}); statsTab='body'; renderStats();", ctx); console.log('✓ body composition tab + entry'); } catch (e) { console.log('✗ body:', e.message); fails++; }
 try { const r = vm.runInContext("JSON.stringify(Body.analyze(Storage.getProfile(), Storage.getLatestBody()))", ctx); const a = JSON.parse(r); if (!(a.bodyFat > 0 && a.leanMass > 0 && a.ffmi > 0)) throw new Error('valeurs manquantes: ' + r); console.log('✓ Body.analyze cohérent (MG ' + a.bodyFat + '%, FFMI ' + a.ffmi + ')'); } catch (e) { console.log('✗ Body.analyze:', e.message); fails++; }
@@ -110,6 +112,48 @@ try {
 } catch (e) { console.log('✗ sprint paramétrique:', e.message); fails++; }
 // L'UI Records + add/historique athlé ne doit pas throw avec la nouvelle API
 try { vm.runInContext("renderPRs(); showAddAthleticPR('sprint'); athAddAttempt?.(); showAthHistory('sprint@30');", ctx); console.log('✓ UI athlé (ajout paramétrique + historique)'); } catch (e) { console.log('✗ UI athlé:', e.message); fails++; }
+// Remplacement d'exercice (variantes + swaps même rôle)
+try {
+  const alt = JSON.parse(vm.runInContext("JSON.stringify(ProgramEngine.alternativesFor('squat-barre','squat',['salle']))", ctx));
+  if (!alt.variants.length) throw new Error('pas de variantes');
+  if (!alt.swaps.length) throw new Error('pas de swaps même rôle');
+  console.log('✓ alternativesFor : ' + alt.variants.length + ' variantes, ' + alt.swaps.length + ' swaps');
+} catch (e) { console.log('✗ alternativesFor:', e.message); fails++; }
+try {
+  // plan programme : applique une variante puis un swap, vérifie la persistance
+  // (template explicite 'lower-force' pour être indépendant d'éventuelles modifs de semaine)
+  vm.runInContext("Storage.saveWeek(null); curDayIdx=1;curEquip=['salle'];curPlan=null;getProgramPlan(1,'lower-force');", ctx);
+  const firstId = vm.runInContext("curPlan.exercises[0].id", ctx);
+  vm.runInContext("applySwap('program',0,'variant',0)", ctx);
+  if (vm.runInContext("curPlan.exercises[0].variantIdx", ctx) !== 0) throw new Error('variante non appliquée');
+  vm.runInContext("var alt=ProgramEngine.alternativesFor(curPlan.exercises[0].id,curPlan.exercises[0].role,['salle']); applySwap('program',0,'exercise',alt.swaps[0])", ctx);
+  if (vm.runInContext("curPlan.exercises[0].swappedFrom", ctx) !== firstId) throw new Error('original non mémorisé');
+  // la séance lancée doit reprendre le swap
+  vm.runInContext("startSession(1)", ctx);
+  if (vm.runInContext("curSession.exercises[0].id", ctx) === firstId) throw new Error('la seance na pas repris le remplacement');
+  // restore en séance
+  vm.runInContext("applySwap('session',0,'restore')", ctx);
+  if (vm.runInContext("curSession.exercises[0].id", ctx) !== firstId) throw new Error('restore KO');
+  console.log('✓ remplacement : variante + swap persistent du programme à la séance + restore');
+} catch (e) { console.log('✗ remplacement:', e.message); fails++; }
+// Méthodes de séries (set schemes) adaptées à l'objectif du jour
+try {
+  const forceSchemes = JSON.parse(vm.runInContext("JSON.stringify(Coach.schemesForTemplate('lower-force'))", ctx));
+  const powerSchemes = JSON.parse(vm.runInContext("JSON.stringify(Coach.schemesForTemplate('power-athletic'))", ctx));
+  if (forceSchemes[0] !== 'straight') throw new Error('défaut force attendu straight, obtenu ' + forceSchemes[0]);
+  if (powerSchemes[0] !== 'emom_power') throw new Error('défaut power attendu emom_power, obtenu ' + powerSchemes[0]);
+  console.log('✓ méthodes selon objectif : force→' + forceSchemes[0] + ', puissance→' + powerSchemes[0]);
+} catch (e) { console.log('✗ schemesForTemplate:', e.message); fails++; }
+try {
+  // avec un 1RM connu, le dégressif doit produire des charges décroissantes et basées sur le %1RM
+  vm.runInContext("Storage.setForcePR('squat-barre','salle',100,5);", ctx);
+  const sets = JSON.parse(vm.runInContext("JSON.stringify(Coach.schemeSets('squat-barre','descending'))", ctx));
+  if (!sets.length || !sets[0].pct) throw new Error('pas de %1RM');
+  if (!(sets[0].weight >= sets[sets.length - 1].weight)) throw new Error('dégressif pas décroissant');
+  const asc = JSON.parse(vm.runInContext("JSON.stringify(Coach.schemeSets('squat-barre','ascending'))", ctx));
+  if (!(asc[0].weight <= asc[asc.length - 1].weight)) throw new Error('montée pas croissante');
+  console.log('✓ schemeSets %1RM : dégressif décroissant, montée croissante');
+} catch (e) { console.log('✗ schemeSets:', e.message); fails++; }
 // Navigation retour (pile)
 try { vm.runInContext("nav('home'); nav('prs'); nav('library'); goBack(); if(curPage!=='prs')throw new Error('attendu prs, obtenu '+curPage); goBack(); if(curPage!=='home')throw new Error('attendu home, obtenu '+curPage);", ctx); console.log('✓ navigation retour (pile)'); } catch (e) { console.log('✗ goBack:', e.message); fails++; }
 // Thème : switch light/dark/system + application sur <html>

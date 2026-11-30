@@ -439,10 +439,40 @@ const ProgramEngine = {
     return { templateKey, label: tpl.label, warmup: tpl.warmup, exercises: picks.map(p => ({ ...p, equipProfiles })) };
   },
 
+  // Alternatives pour remplacer un exercice (blessure, matériel, préférence) :
+  //  - variants : les variantes déclarées de l'exercice (même mouvement, autre matériel/charge)
+  //  - swaps    : d'AUTRES exercices remplissant le même rôle, dispo avec le matériel courant
+  // Trie les swaps par impact genou croissant si Osgood actif (utile en cas de gêne).
+  alternativesFor(exId, role, equipProfiles) {
+    const base = EXERCISE_DB[exId];
+    const osgood = Storage.getProfile().health?.osgood;
+    const variants = (base?.variants || []).map((v, i) => ({ ...v, index: i }));
+    let swaps = [];
+    const filter = role && ROLE_FILTERS[role];
+    if (filter) {
+      swaps = Object.keys(EXERCISE_DB).filter(id => {
+        if (id === exId) return false;
+        const ex = EXERCISE_DB[id];
+        if (!filter(ex)) return false;
+        const exProfiles = ex.equipmentProfiles || [];
+        const matchDirect = exProfiles.some(p => equipProfiles.includes(p));
+        const matchVariant = (ex.variants || []).some(v => (v.equipmentProfiles || []).some(p => equipProfiles.includes(p)));
+        return matchDirect || matchVariant;
+      });
+    }
+    const kneeScore = ex => ({ faible: 0, modere: 1, eleve: 2 }[ex.kneeImpact] ?? 1);
+    swaps.sort((a, b) => { const ea = EXERCISE_DB[a], eb = EXERCISE_DB[b]; if (osgood) { const d = kneeScore(ea) - kneeScore(eb); if (d !== 0) return d; } return (EXERCISE_DB[a].name).localeCompare(EXERCISE_DB[b].name); });
+    return { variants, swaps };
+  },
+
   // Résout quel "affichage" montrer pour un exercice selon le matériel (exercice de base ou variante)
-  resolveForEquipment(exId, equipProfiles) {
+  resolveForEquipment(exId, equipProfiles, variantIdx) {
     const ex = EXERCISE_DB[exId];
     if (!ex) return null;
+    // Choix EXPLICITE d'une variante par l'utilisateur : il prime sur l'auto-résolution.
+    if (variantIdx != null && ex.variants && ex.variants[variantIdx]) {
+      return { name: ex.variants[variantIdx].name, isVariant: true, base: ex, variantIdx };
+    }
     const direct = (ex.equipmentProfiles || []).some(p => equipProfiles.includes(p));
     if (direct) return { name: ex.name, isVariant: false, base: ex };
     const variant = (ex.variants || []).find(v => (v.equipmentProfiles || []).some(p => equipProfiles.includes(p)));
@@ -518,6 +548,67 @@ const Coach = {
     const plates = [];
     for (const p of available) { while (perSide >= p - 1e-9) { plates.push(p); perSide = Math.round((perSide - p) * 100) / 100; } }
     return { ok: Math.abs(perSide) < 1e-6, perSide: perSide, plates, bar };
+  },
+
+  // Meilleur 1RM estimé connu pour un exercice (toutes variantes matériel), sinon null
+  bestKnown1RM(exId) {
+    const prs = Storage.getForcePRsForExercise(exId);
+    if (!prs.length) return null;
+    return Math.max(...prs.map(p => p.est1rm || 0)) || null;
+  },
+
+  // Méthodes disponibles pour un exercice selon l'objectif du jour (template.focus)
+  schemesForTemplate(templateKey) {
+    const tpl = SESSION_TEMPLATES[templateKey];
+    const focuses = (tpl && tpl.focus) || ['force'];
+    const seen = new Set();
+    const order = [];
+    for (const f of focuses) for (const sk of (SCHEMES_BY_FOCUS[f] || [])) if (!seen.has(sk)) { seen.add(sk); order.push(sk); }
+    // complète avec les méthodes de base si vide
+    ['straight', 'ascending', 'descending', 'pyramid', 'drop'].forEach(sk => { if (!seen.has(sk)) { seen.add(sk); order.push(sk); } });
+    return order;
+  },
+
+  // Génère les séries selon une MÉTHODE (set scheme). Ancre les charges sur le 1RM connu
+  // (via %1RM) si dispo ; sinon retombe sur la prédiction EMA historique.
+  schemeSets(exId, schemeKey) {
+    const ex = EXERCISE_DB[exId]; if (!ex) return [];
+    const sc = (typeof SET_SCHEMES !== 'undefined' && SET_SCHEMES[schemeKey]) || null;
+    if (!sc) return this.predictSets(exId, schemeKey);   // rétrocompat : clé = ancien pattern
+    const step = ex.progressionRate || 0;
+    const nSets = sc.sets || parseInt(ex.sets) || 4;
+    const repsArr = String(sc.reps).includes('/') ? String(sc.reps).split('/') : null;
+    const defReps = repsArr ? null : sc.reps;
+    const oneRM = this.bestKnown1RM(exId);
+    const round = w => step ? Math.max(ex.baseWeight || 0, Math.round(w / step) * step) : Math.max(0, Math.round(w));
+    // charge de référence : 1RM connu, sinon on déduit un "1RM pseudo" depuis la prédiction EMA
+    let ref1RM = oneRM;
+    if (!ref1RM) { const p = this.predictSets(exId, 'flat'); const w = p.length ? Math.max(...p.map(s => s.weight || 0)) : 0; ref1RM = w > 0 ? Storage.epley(w, parseInt(ex.reps) || 5) : 0; }
+    // fatigue + deload appliqués au pourcentage effectif
+    const fatigue = Storage.getFatigue();
+    const fatigMult = fatigue > 7 ? 0.95 : 1.0;
+    const deload = this.shouldDeload(Storage.getSessions(6)) ? 0.9 : 1.0;
+    const pctAt = i => {
+      const { pctMin = 75, pctMax = 85 } = sc.intensity || {};
+      const t = nSets <= 1 ? 1 : i / (nSets - 1);
+      switch (sc.loadShape) {
+        case 'ascending': return pctMin + (pctMax - pctMin) * t;
+        case 'descending': return pctMax - (pctMax - pctMin) * t;
+        case 'pyramid': { const mid = (nSets - 1) / 2; const d = 1 - Math.abs(i - mid) / (mid || 1); return pctMin + (pctMax - pctMin) * d; }
+        case 'wave': { const w = i % 3; return pctMax - (pctMax - pctMin) * (w / 2); }
+        case 'drop': return i === nSets - 1 ? pctMin * 0.8 : pctMax;
+        default: return (pctMin + pctMax) / 2;
+      }
+    };
+    const showPct = step > 0 && ref1RM > 0;   // le % n'a de sens que sur un exercice chargé avec 1RM connu
+    return Array.from({ length: nSets }, (_, i) => {
+      const reps = repsArr ? (repsArr[i] || repsArr[repsArr.length - 1]) : defReps;
+      let weight = 0;
+      if (step && ref1RM > 0) weight = round(ref1RM * (pctAt(i) / 100) * fatigMult * deload);
+      const o = { weight, reps, rpe: 7, done: false };
+      if (showPct) o.pct = Math.round(pctAt(i));
+      return o;
+    });
   },
 
   shouldDeload(sessions) {

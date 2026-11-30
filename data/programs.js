@@ -296,6 +296,88 @@ const ATHLETIC_QUALITIES = {
 };
 
 /* -------------------------------------------------------------------
+   RECOMMANDATIONS NUTRITION autour de la séance (jours d'entraînement).
+   Choix VOLONTAIREMENT SIMPLES, peu transformés, qui passent même pour un palais difficile.
+   Objectif : gain de masse musculaire + récupération/mobilité/athlétisme.
+   Chaque item : {food, why, emoji} ; timing : combien de temps avant/après.
+   ------------------------------------------------------------------- */
+const NUTRITION_TIMING = {
+  intro: "Mange simple et digeste autour de l'effort. Protéines à chaque repas (muscle), glucides autour de la séance (énergie), hydratation constante.",
+  blocks: [
+    {
+      key: "before", label: "Avant la séance", when: "2 à 3 h avant", icon: "🔋",
+      goal: "De l'énergie sans lourdeur. Glucides digestes + un peu de protéines.",
+      items: [
+        { emoji: "🍚", food: "Riz blanc + blanc de poulet", why: "Énergie facile + protéines, très digeste." },
+        { emoji: "🍞", food: "Pain + jambon/dinde + banane", why: "Classique, rapide, bien toléré." },
+        { emoji: "🥣", food: "Flocons d'avoine + lait + miel", why: "Glucides lents, doux pour l'estomac." },
+        { emoji: "🍌", food: "Banane (30-45 min avant si pressé)", why: "Sucre rapide + potassium, zéro préparation." }
+      ]
+    },
+    {
+      key: "during", label: "Pendant la séance", when: "si > 60-75 min", icon: "💧",
+      goal: "Surtout s'hydrater. Un sucre rapide seulement si la séance est longue/intense.",
+      items: [
+        { emoji: "💧", food: "Eau (gorgées régulières)", why: "La base. ~500 ml/h d'effort." },
+        { emoji: "🍯", food: "Eau + un peu de miel/sirop OU fruits secs", why: "Glucides rapides si séance longue (>75 min)." },
+        { emoji: "🧂", food: "Pincée de sel si grosse transpiration", why: "Remplace les électrolytes perdus." }
+      ]
+    },
+    {
+      key: "after", label: "Après la séance", when: "dans l'heure", icon: "🛠️",
+      goal: "Réparer le muscle (protéines) + refaire le plein (glucides).",
+      items: [
+        { emoji: "🥛", food: "Skyr/yaourt grec + fruits + miel", why: "Protéines + glucides, simple et frais." },
+        { emoji: "🍗", food: "Poulet/œufs + riz ou pâtes + légumes", why: "Le vrai repas de récup complet." },
+        { emoji: "🥤", food: "Lait + banane (ou shaker si dispo)", why: "Dépannage rapide si pas le temps de cuisiner." },
+        { emoji: "🐟", food: "Saumon/maquereau (1-2×/sem)", why: "Oméga-3 : récup, souplesse articulaire." }
+      ]
+    }
+  ],
+  // Aliments « souplesse / mobilité / athlétisme » à intégrer régulièrement
+  mobility: {
+    label: "Souplesse, mobilité & articulations",
+    note: "Rien de magique : une base anti-inflammatoire et assez de protéines/collagène aide tissus et récupération.",
+    items: [
+      { emoji: "🐟", food: "Poissons gras (saumon, maquereau, sardines)", why: "Oméga-3, récupération et confort articulaire." },
+      { emoji: "🫐", food: "Fruits colorés (baies, agrumes)", why: "Vitamine C (collagène) + antioxydants." },
+      { emoji: "🥚", food: "Œufs, bouillon d'os, gélatine", why: "Apport en protéines/collagène pour tendons." },
+      { emoji: "🥦", food: "Légumes verts + huile d'olive", why: "Micronutriments et bonnes graisses." },
+      { emoji: "💧", food: "Hydratation quotidienne", why: "Un tissu hydraté est plus souple et récupère mieux." }
+    ]
+  },
+  rest: "Jour sans séance : garde 3-4 repas avec protéines (muscle), mange des fruits/légumes, hydrate-toi. Pas besoin de surcharger en glucides."
+};
+
+/* -------------------------------------------------------------------
+   MÉTHODES DE SÉRIES (set schemes) — façons de travailler un exercice.
+   Pilotent la génération des séries (nb, reps, charge et son évolution).
+   - loadShape : 'flat'|'ascending'|'descending'|'pyramid'|'drop'|'wave'|'cluster'
+   - intensity : {pctMin,pctMax} en %1RM (indicatif) OU rpe cible
+   - goals     : objectifs pour lesquels la méthode est pertinente (filtrage par jour)
+   ------------------------------------------------------------------- */
+const SET_SCHEMES = {
+  straight:   { label: "Séries droites", short: "Droites", loadShape: "flat", sets: 4, reps: "5", intensity: { pctMin: 80, pctMax: 85 }, goals: ["force", "rugby"], desc: "Même charge à chaque série. Simple et efficace pour la force." },
+  ascending:  { label: "Montée en charge", short: "Montée", loadShape: "ascending", sets: 5, reps: "5", intensity: { pctMin: 70, pctMax: 90 }, goals: ["force", "rugby"], desc: "On ajoute du poids à chaque série jusqu'à une série lourde." },
+  descending: { label: "Dégressif (back-off)", short: "Dégressif", loadShape: "descending", sets: 4, reps: "6", intensity: { pctMin: 75, pctMax: 85 }, goals: ["force", "sante"], desc: "Série la plus lourde en premier, puis on allège (back-off)." },
+  pyramid:    { label: "Pyramide", short: "Pyramide", loadShape: "pyramid", sets: 5, reps: "8/6/4/6/8", intensity: { pctMin: 70, pctMax: 90 }, goals: ["force", "sante"], desc: "Charge qui monte puis redescend ; reps inversement." },
+  drop:       { label: "Drop set (dégressif intense)", short: "Drop set", loadShape: "drop", sets: 4, reps: "8+8", intensity: { pctMin: 70, pctMax: 75 }, goals: ["sante"], desc: "Dernière série : on enchaîne en baissant la charge, sans repos. Hypertrophie." },
+  wave:       { label: "Vagues (wave loading)", short: "Vagues", loadShape: "wave", sets: 6, reps: "3", intensity: { pctMin: 80, pctMax: 92 }, goals: ["force"], desc: "Mini-cycles montée/descente (ex. 3-2-1, 3-2-1). Potentiation pour la force." },
+  cluster:    { label: "Cluster (puissance)", short: "Cluster", loadShape: "flat", sets: 5, reps: "3 (clusters)", intensity: { pctMin: 80, pctMax: 88 }, goals: ["force", "athletisme"], desc: "Reps espacées de 10-20s intra-série : garde la vitesse/puissance barre." },
+  emom_power: { label: "Explosif à charge légère", short: "Explosif", loadShape: "flat", sets: 6, reps: "3 explosifs", intensity: { pctMin: 50, pctMax: 65 }, goals: ["athletisme", "rugby"], desc: "Charge modérée, intention maximale de vitesse. Développe la puissance (RFD)." },
+  endurance:  { label: "Endurance de force", short: "Endurance", loadShape: "flat", sets: 3, reps: "15", intensity: { pctMin: 55, pctMax: 65 }, goals: ["sante", "endurance"], desc: "Reps élevées, charge modérée. Capacité de travail et tendons." }
+};
+
+/* Méthodes suggérées selon l'objectif du template (le 1er = défaut conseillé) */
+const SCHEMES_BY_FOCUS = {
+  force:      ["straight", "ascending", "wave", "pyramid", "descending"],
+  rugby:      ["straight", "ascending", "cluster", "emom_power"],
+  athletisme: ["emom_power", "cluster", "straight"],
+  sante:      ["descending", "pyramid", "endurance", "drop", "straight"],
+  souplesse:  ["endurance", "straight"]
+};
+
+/* -------------------------------------------------------------------
    TESTS ATHLÉTIQUES — mesurables, suivis dans le temps.
    better: 'high' = plus c'est grand mieux c'est ; 'low' = plus c'est petit mieux c'est.
    ------------------------------------------------------------------- */
@@ -331,5 +413,6 @@ const ATH_TESTS = {
 if (typeof module !== 'undefined') module.exports = {
   EQUIPMENT_PROFILES, TRAINING_FOCUSES, SESSION_TEMPLATES, ROLE_FILTERS,
   DEFAULT_WEEK, WARMUPS, MOBILITY_ROUTINES, POSTURE_ROUTINE,
-  PREVENTION_ROUTINES, MEDITATION, ATHLETIC_QUALITIES, ATH_TESTS
+  PREVENTION_ROUTINES, MEDITATION, ATHLETIC_QUALITIES, ATH_TESTS,
+  SET_SCHEMES, SCHEMES_BY_FOCUS, NUTRITION_TIMING
 };

@@ -7,14 +7,15 @@
 function startSession(dayIdx) {
   const week = Storage.getWeek();
   const day = week[dayIdx];
-  const built = ProgramEngine.buildSession(day.template, curEquip);
-  if (!built || !built.exercises.length) { toast('Aucun exercice pour ce matériel', 'warn'); return; }
+  const plan = getProgramPlan(dayIdx, day.template);   // reprend les remplacements/variantes choisis
+  if (!plan || !plan.exercises.length) { toast('Aucun exercice pour ce matériel', 'warn'); return; }
   const equipKey = Storage.equipKey(curEquip);
+  const defScheme = (Coach.schemesForTemplate(day.template) || [])[0] || 'straight';
   curSession = {
     dayIdx, dayLabel: day.label, startTime: Date.now(), equip: [...curEquip],
-    exercises: built.exercises.map(item => ({
-      id: item.id, equipKey,
-      pattern: 'flat', sets: Coach.predictSets(item.id, 'flat'),
+    exercises: plan.exercises.map(item => ({
+      id: item.id, equipKey, role: item.role, variantIdx: item.variantIdx ?? null, swappedFrom: item.swappedFrom || null,
+      pattern: defScheme, sets: Coach.schemeSets(item.id, defScheme),
       note: '', expanded: false, slotLabel: item.slotLabel
     }))
   };
@@ -43,25 +44,27 @@ function renderSession() {
 
   curSession.exercises.forEach((st, ei) => {
     const ex = EXERCISE_DB[st.id]; if (!ex) return;
-    const resolved = ProgramEngine.resolveForEquipment(st.id, curSession.equip);
+    const resolved = ProgramEngine.resolveForEquipment(st.id, curSession.equip, st.variantIdx);
     const allDone = st.sets.length > 0 && st.sets.every(s => s.done);
     const doneCnt = st.sets.filter(s => s.done).length;
     html += `<div class="card" id="ex-card-${ei}" style="${allDone ? 'border-color:rgba(15,186,130,.3);' : ''}">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;cursor:pointer" onclick="toggleExCard(${ei})">
         <div style="flex:1"><div style="display:flex;align-items:center;gap:8px"><span style="font-size:14px;font-weight:500;${allDone ? 'color:var(--text2)' : ''}">${esc(resolved.name)}</span>
+        ${resolved.isVariant ? '<span class="badge badge-blue" style="font-size:9px">variante</span>' : ''}${st.swappedFrom ? '<span class="chip-done">remplacé</span>' : ''}
         ${allDone ? '<span class="badge badge-green" style="font-size:10px">✓</span>' : `<span style="font-size:11px;color:var(--text3)">${doneCnt}/${st.sets.length}</span>`}</div>
         <div style="font-size:11px;color:var(--text3);margin-top:1px">${esc(ex.sets)}×${esc(ex.reps)} · ${ex.rest}s repos · ${esc(ex.tempo)}</div></div>
         <div style="display:flex;align-items:center;gap:6px"><button class="btn btn-xs btn-outline" onclick="event.stopPropagation();haptic();showExDetail('${st.id}')">Guide</button><span style="color:var(--text3)">${st.expanded ? '▲' : '▼'}</span></div>
       </div>
       ${st.expanded ? `
-      <div style="margin:10px 0 6px"><div class="input-label">Progression</div>
-        <div class="pattern-chips">${['flat', 'ascending', 'descending', 'pyramid', 'drop'].map(p => `<div class="pattern-chip ${st.pattern === p ? 'active' : ''}" onclick="setPattern(${ei},'${p}')">${{ flat: 'Plat', ascending: 'Montée', descending: 'Descente', pyramid: 'Pyramide', drop: 'Drop' }[p]}</div>`).join('')}</div></div>
+      <div style="margin:10px 0 6px"><div class="input-label">Méthode (selon l'objectif du jour)</div>
+        <div class="pattern-chips">${Coach.schemesForTemplate(Storage.getWeek()[curSession.dayIdx]?.template).map(sk => { const sc = SET_SCHEMES[sk]; return `<div class="pattern-chip ${st.pattern === sk ? 'active' : ''}" ${a11y(sc.label)} title="${esc(sc.desc)}" onclick="setPattern(${ei},'${sk}')">${esc(sc.short)}</div>`; }).join('')}</div>
+        ${SET_SCHEMES[st.pattern] ? `<div style="font-size:10px;color:var(--text3);margin-top:5px">${esc(SET_SCHEMES[st.pattern].desc)}${SET_SCHEMES[st.pattern].intensity?.pctMin ? ` · ~${SET_SCHEMES[st.pattern].intensity.pctMin}-${SET_SCHEMES[st.pattern].intensity.pctMax}% 1RM` : ''}</div>` : ''}</div>
       <div style="display:flex;gap:6px;margin:6px 0"><button class="btn btn-xs ${st.tempoTimer ? 'btn-primary' : 'btn-outline'}" onclick="toggleTempoTimer(${ei})">⏱ TUT ${st.tempoTimer ? 'ON' : 'OFF'}</button>${st.tempoTimer ? `<button class="btn btn-xs btn-gold" onclick="runTempoTimer(${ei})">▶ Chronométrer</button>` : ''}</div>
       <div class="series-header"><span></span><span>POIDS</span><span>REPS</span><span>RPE</span><span></span></div>
       <div class="series-grid" id="series-grid-${ei}">${st.sets.map((set, si) => seriesRow(ei, si, set)).join('')}</div>
       <div style="display:flex;gap:6px;margin-top:8px"><button class="btn btn-outline btn-sm" style="flex:1" onclick="addSet(${ei})">+ Série</button>${st.sets.length > 1 ? `<button class="btn btn-outline btn-sm" onclick="removeSet(${ei})">− Série</button>` : ''}</div>
       <div style="margin-top:10px"><div class="input-label">Note</div><textarea class="input input-sm" rows="2" placeholder="Ressenti, technique, douleur genou…" id="ex-note-${ei}">${esc(st.note || '')}</textarea></div>
-      <button class="btn btn-outline btn-full" style="margin-top:8px" onclick="haptic();startRest(${ex.rest})">⏱ Repos ${ex.rest}s</button>` : ''}
+      <div style="display:flex;gap:6px;margin-top:8px"><button class="btn btn-outline" style="flex:1" onclick="haptic();startRest(${ex.rest})">⏱ Repos ${ex.rest}s</button><button class="btn btn-outline" ${a11y('Remplacer ' + resolved.name)} onclick="haptic();showSwap('session',${ei})">⇄ Remplacer</button></div>` : ''}
     </div>`;
   });
 
@@ -78,14 +81,14 @@ function renderSession() {
 }
 function seriesRow(ei, si, set) {
   return `<div class="series-row" id="srow-${ei}-${si}">
-    <div class="series-num">${si + 1}</div>
+    <div class="series-num">${si + 1}${set.pct ? `<div style="font-size:8px;color:var(--text3);font-weight:400">${set.pct}%</div>` : ''}</div>
     <input class="input-sm input" type="number" step="0.5" value="${set.weight || ''}" placeholder="kg" oninput="updateSet(${ei},${si},'weight',+this.value)" style="text-align:center;font-weight:500">
     <input class="input-sm input" type="text" value="${esc(set.reps || '')}" placeholder="reps" oninput="updateSet(${ei},${si},'reps',this.value)" style="text-align:center">
     <input class="input-sm input" type="number" min="1" max="10" value="${set.rpe || 7}" oninput="updateSet(${ei},${si},'rpe',+this.value)" style="text-align:center">
     <button class="series-done-btn ${set.done ? 'checked' : ''}" aria-label="Valider la série ${si + 1}" aria-pressed="${set.done}" onclick="haptic('medium');toggleSetDone(${ei},${si})">${set.done ? '✓' : ''}</button></div>`;
 }
 function toggleExCard(ei) { if (!curSession) return; const n = document.getElementById(`ex-note-${ei}`); if (n) curSession.exercises[ei].note = n.value; curSession.exercises[ei].expanded = !curSession.exercises[ei].expanded; renderSession(); }
-function setPattern(ei, p) { haptic(); const st = curSession.exercises[ei]; st.pattern = p; st.sets = Coach.predictSets(st.id, p); renderSession(); }
+function setPattern(ei, p) { haptic(); const st = curSession.exercises[ei]; st.pattern = p; st.sets = Coach.schemeSets(st.id, p); renderSession(); }
 function updateSet(ei, si, field, val) { curSession.exercises[ei].sets[si][field] = val; }
 function addSet(ei) { const st = curSession.exercises[ei]; const last = st.sets[st.sets.length - 1] || { weight: 0, reps: 8 }; st.sets.push({ weight: last.weight, reps: last.reps, rpe: 7, done: false }); renderSession(); }
 function removeSet(ei) { const st = curSession.exercises[ei]; if (st.sets.length > 1) st.sets.pop(); renderSession(); }

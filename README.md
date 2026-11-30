@@ -6,6 +6,17 @@
 
 ---
 
+## Nouveautés v8 (remplacement d'exercices, méthodes de séries, nutrition autour de la séance)
+
+- **Remplacer un exercice** (blessure, matériel différent, envie de changer), dans le programme **et** en pleine séance :
+  - propose les **variantes** du mouvement (même exercice, autre matériel/charge) ;
+  - propose d'**autres exercices du même rôle** (ex. remplacer un squat par un mouvement moins traumatisant pour le genou) — triés « genou-friendly » en premier si l'Osgood-Schlatter est activé ;
+  - mémorise l'original (bouton **Revenir en arrière**), et le remplacement choisi sur le programme est **repris tel quel** au lancement de la séance.
+- **Méthodes de séries selon l'objectif du jour** : séries droites, montée en charge, dégressif (back-off), pyramide, drop set, vagues, cluster, explosif à charge légère, endurance. L'app **propose la méthode adaptée** au but du template (force / puissance / santé…) et calcule les charges en **%1RM** quand ton record est connu (avec fatigue et deload pris en compte).
+- **Nutrition autour de la séance** : un guide d'**aliments simples** (même pour un palais difficile) **avant / pendant / après**, plus une liste « souplesse / mobilité / articulations ». Contextualisé selon que le jour est un jour d'entraînement ou de repos. Repères honnêtes, pas un avis médical.
+
+---
+
 ## Nouveautés v7 (thème clair/sombre, UX, refonte des tests athlé)
 
 - **Thème clair / sombre / système** : switch dans le profil et bouton rapide sur l'accueil. Respecte le réglage du téléphone par défaut, mémorise ton choix. Toutes les couleurs (y compris les graphiques et les toasts) suivent le thème ; contrastes vérifiés WCAG AA.

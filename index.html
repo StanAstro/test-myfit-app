@@ -2391,6 +2391,88 @@ const ATHLETIC_QUALITIES = {
 };
 
 /* -------------------------------------------------------------------
+   RECOMMANDATIONS NUTRITION autour de la séance (jours d'entraînement).
+   Choix VOLONTAIREMENT SIMPLES, peu transformés, qui passent même pour un palais difficile.
+   Objectif : gain de masse musculaire + récupération/mobilité/athlétisme.
+   Chaque item : {food, why, emoji} ; timing : combien de temps avant/après.
+   ------------------------------------------------------------------- */
+const NUTRITION_TIMING = {
+  intro: "Mange simple et digeste autour de l'effort. Protéines à chaque repas (muscle), glucides autour de la séance (énergie), hydratation constante.",
+  blocks: [
+    {
+      key: "before", label: "Avant la séance", when: "2 à 3 h avant", icon: "🔋",
+      goal: "De l'énergie sans lourdeur. Glucides digestes + un peu de protéines.",
+      items: [
+        { emoji: "🍚", food: "Riz blanc + blanc de poulet", why: "Énergie facile + protéines, très digeste." },
+        { emoji: "🍞", food: "Pain + jambon/dinde + banane", why: "Classique, rapide, bien toléré." },
+        { emoji: "🥣", food: "Flocons d'avoine + lait + miel", why: "Glucides lents, doux pour l'estomac." },
+        { emoji: "🍌", food: "Banane (30-45 min avant si pressé)", why: "Sucre rapide + potassium, zéro préparation." }
+      ]
+    },
+    {
+      key: "during", label: "Pendant la séance", when: "si > 60-75 min", icon: "💧",
+      goal: "Surtout s'hydrater. Un sucre rapide seulement si la séance est longue/intense.",
+      items: [
+        { emoji: "💧", food: "Eau (gorgées régulières)", why: "La base. ~500 ml/h d'effort." },
+        { emoji: "🍯", food: "Eau + un peu de miel/sirop OU fruits secs", why: "Glucides rapides si séance longue (>75 min)." },
+        { emoji: "🧂", food: "Pincée de sel si grosse transpiration", why: "Remplace les électrolytes perdus." }
+      ]
+    },
+    {
+      key: "after", label: "Après la séance", when: "dans l'heure", icon: "🛠️",
+      goal: "Réparer le muscle (protéines) + refaire le plein (glucides).",
+      items: [
+        { emoji: "🥛", food: "Skyr/yaourt grec + fruits + miel", why: "Protéines + glucides, simple et frais." },
+        { emoji: "🍗", food: "Poulet/œufs + riz ou pâtes + légumes", why: "Le vrai repas de récup complet." },
+        { emoji: "🥤", food: "Lait + banane (ou shaker si dispo)", why: "Dépannage rapide si pas le temps de cuisiner." },
+        { emoji: "🐟", food: "Saumon/maquereau (1-2×/sem)", why: "Oméga-3 : récup, souplesse articulaire." }
+      ]
+    }
+  ],
+  // Aliments « souplesse / mobilité / athlétisme » à intégrer régulièrement
+  mobility: {
+    label: "Souplesse, mobilité & articulations",
+    note: "Rien de magique : une base anti-inflammatoire et assez de protéines/collagène aide tissus et récupération.",
+    items: [
+      { emoji: "🐟", food: "Poissons gras (saumon, maquereau, sardines)", why: "Oméga-3, récupération et confort articulaire." },
+      { emoji: "🫐", food: "Fruits colorés (baies, agrumes)", why: "Vitamine C (collagène) + antioxydants." },
+      { emoji: "🥚", food: "Œufs, bouillon d'os, gélatine", why: "Apport en protéines/collagène pour tendons." },
+      { emoji: "🥦", food: "Légumes verts + huile d'olive", why: "Micronutriments et bonnes graisses." },
+      { emoji: "💧", food: "Hydratation quotidienne", why: "Un tissu hydraté est plus souple et récupère mieux." }
+    ]
+  },
+  rest: "Jour sans séance : garde 3-4 repas avec protéines (muscle), mange des fruits/légumes, hydrate-toi. Pas besoin de surcharger en glucides."
+};
+
+/* -------------------------------------------------------------------
+   MÉTHODES DE SÉRIES (set schemes) — façons de travailler un exercice.
+   Pilotent la génération des séries (nb, reps, charge et son évolution).
+   - loadShape : 'flat'|'ascending'|'descending'|'pyramid'|'drop'|'wave'|'cluster'
+   - intensity : {pctMin,pctMax} en %1RM (indicatif) OU rpe cible
+   - goals     : objectifs pour lesquels la méthode est pertinente (filtrage par jour)
+   ------------------------------------------------------------------- */
+const SET_SCHEMES = {
+  straight:   { label: "Séries droites", short: "Droites", loadShape: "flat", sets: 4, reps: "5", intensity: { pctMin: 80, pctMax: 85 }, goals: ["force", "rugby"], desc: "Même charge à chaque série. Simple et efficace pour la force." },
+  ascending:  { label: "Montée en charge", short: "Montée", loadShape: "ascending", sets: 5, reps: "5", intensity: { pctMin: 70, pctMax: 90 }, goals: ["force", "rugby"], desc: "On ajoute du poids à chaque série jusqu'à une série lourde." },
+  descending: { label: "Dégressif (back-off)", short: "Dégressif", loadShape: "descending", sets: 4, reps: "6", intensity: { pctMin: 75, pctMax: 85 }, goals: ["force", "sante"], desc: "Série la plus lourde en premier, puis on allège (back-off)." },
+  pyramid:    { label: "Pyramide", short: "Pyramide", loadShape: "pyramid", sets: 5, reps: "8/6/4/6/8", intensity: { pctMin: 70, pctMax: 90 }, goals: ["force", "sante"], desc: "Charge qui monte puis redescend ; reps inversement." },
+  drop:       { label: "Drop set (dégressif intense)", short: "Drop set", loadShape: "drop", sets: 4, reps: "8+8", intensity: { pctMin: 70, pctMax: 75 }, goals: ["sante"], desc: "Dernière série : on enchaîne en baissant la charge, sans repos. Hypertrophie." },
+  wave:       { label: "Vagues (wave loading)", short: "Vagues", loadShape: "wave", sets: 6, reps: "3", intensity: { pctMin: 80, pctMax: 92 }, goals: ["force"], desc: "Mini-cycles montée/descente (ex. 3-2-1, 3-2-1). Potentiation pour la force." },
+  cluster:    { label: "Cluster (puissance)", short: "Cluster", loadShape: "flat", sets: 5, reps: "3 (clusters)", intensity: { pctMin: 80, pctMax: 88 }, goals: ["force", "athletisme"], desc: "Reps espacées de 10-20s intra-série : garde la vitesse/puissance barre." },
+  emom_power: { label: "Explosif à charge légère", short: "Explosif", loadShape: "flat", sets: 6, reps: "3 explosifs", intensity: { pctMin: 50, pctMax: 65 }, goals: ["athletisme", "rugby"], desc: "Charge modérée, intention maximale de vitesse. Développe la puissance (RFD)." },
+  endurance:  { label: "Endurance de force", short: "Endurance", loadShape: "flat", sets: 3, reps: "15", intensity: { pctMin: 55, pctMax: 65 }, goals: ["sante", "endurance"], desc: "Reps élevées, charge modérée. Capacité de travail et tendons." }
+};
+
+/* Méthodes suggérées selon l'objectif du template (le 1er = défaut conseillé) */
+const SCHEMES_BY_FOCUS = {
+  force:      ["straight", "ascending", "wave", "pyramid", "descending"],
+  rugby:      ["straight", "ascending", "cluster", "emom_power"],
+  athletisme: ["emom_power", "cluster", "straight"],
+  sante:      ["descending", "pyramid", "endurance", "drop", "straight"],
+  souplesse:  ["endurance", "straight"]
+};
+
+/* -------------------------------------------------------------------
    TESTS ATHLÉTIQUES — mesurables, suivis dans le temps.
    better: 'high' = plus c'est grand mieux c'est ; 'low' = plus c'est petit mieux c'est.
    ------------------------------------------------------------------- */
@@ -2868,10 +2950,40 @@ const ProgramEngine = {
     return { templateKey, label: tpl.label, warmup: tpl.warmup, exercises: picks.map(p => ({ ...p, equipProfiles })) };
   },
 
+  // Alternatives pour remplacer un exercice (blessure, matériel, préférence) :
+  //  - variants : les variantes déclarées de l'exercice (même mouvement, autre matériel/charge)
+  //  - swaps    : d'AUTRES exercices remplissant le même rôle, dispo avec le matériel courant
+  // Trie les swaps par impact genou croissant si Osgood actif (utile en cas de gêne).
+  alternativesFor(exId, role, equipProfiles) {
+    const base = EXERCISE_DB[exId];
+    const osgood = Storage.getProfile().health?.osgood;
+    const variants = (base?.variants || []).map((v, i) => ({ ...v, index: i }));
+    let swaps = [];
+    const filter = role && ROLE_FILTERS[role];
+    if (filter) {
+      swaps = Object.keys(EXERCISE_DB).filter(id => {
+        if (id === exId) return false;
+        const ex = EXERCISE_DB[id];
+        if (!filter(ex)) return false;
+        const exProfiles = ex.equipmentProfiles || [];
+        const matchDirect = exProfiles.some(p => equipProfiles.includes(p));
+        const matchVariant = (ex.variants || []).some(v => (v.equipmentProfiles || []).some(p => equipProfiles.includes(p)));
+        return matchDirect || matchVariant;
+      });
+    }
+    const kneeScore = ex => ({ faible: 0, modere: 1, eleve: 2 }[ex.kneeImpact] ?? 1);
+    swaps.sort((a, b) => { const ea = EXERCISE_DB[a], eb = EXERCISE_DB[b]; if (osgood) { const d = kneeScore(ea) - kneeScore(eb); if (d !== 0) return d; } return (EXERCISE_DB[a].name).localeCompare(EXERCISE_DB[b].name); });
+    return { variants, swaps };
+  },
+
   // Résout quel "affichage" montrer pour un exercice selon le matériel (exercice de base ou variante)
-  resolveForEquipment(exId, equipProfiles) {
+  resolveForEquipment(exId, equipProfiles, variantIdx) {
     const ex = EXERCISE_DB[exId];
     if (!ex) return null;
+    // Choix EXPLICITE d'une variante par l'utilisateur : il prime sur l'auto-résolution.
+    if (variantIdx != null && ex.variants && ex.variants[variantIdx]) {
+      return { name: ex.variants[variantIdx].name, isVariant: true, base: ex, variantIdx };
+    }
     const direct = (ex.equipmentProfiles || []).some(p => equipProfiles.includes(p));
     if (direct) return { name: ex.name, isVariant: false, base: ex };
     const variant = (ex.variants || []).find(v => (v.equipmentProfiles || []).some(p => equipProfiles.includes(p)));
@@ -2947,6 +3059,67 @@ const Coach = {
     const plates = [];
     for (const p of available) { while (perSide >= p - 1e-9) { plates.push(p); perSide = Math.round((perSide - p) * 100) / 100; } }
     return { ok: Math.abs(perSide) < 1e-6, perSide: perSide, plates, bar };
+  },
+
+  // Meilleur 1RM estimé connu pour un exercice (toutes variantes matériel), sinon null
+  bestKnown1RM(exId) {
+    const prs = Storage.getForcePRsForExercise(exId);
+    if (!prs.length) return null;
+    return Math.max(...prs.map(p => p.est1rm || 0)) || null;
+  },
+
+  // Méthodes disponibles pour un exercice selon l'objectif du jour (template.focus)
+  schemesForTemplate(templateKey) {
+    const tpl = SESSION_TEMPLATES[templateKey];
+    const focuses = (tpl && tpl.focus) || ['force'];
+    const seen = new Set();
+    const order = [];
+    for (const f of focuses) for (const sk of (SCHEMES_BY_FOCUS[f] || [])) if (!seen.has(sk)) { seen.add(sk); order.push(sk); }
+    // complète avec les méthodes de base si vide
+    ['straight', 'ascending', 'descending', 'pyramid', 'drop'].forEach(sk => { if (!seen.has(sk)) { seen.add(sk); order.push(sk); } });
+    return order;
+  },
+
+  // Génère les séries selon une MÉTHODE (set scheme). Ancre les charges sur le 1RM connu
+  // (via %1RM) si dispo ; sinon retombe sur la prédiction EMA historique.
+  schemeSets(exId, schemeKey) {
+    const ex = EXERCISE_DB[exId]; if (!ex) return [];
+    const sc = (typeof SET_SCHEMES !== 'undefined' && SET_SCHEMES[schemeKey]) || null;
+    if (!sc) return this.predictSets(exId, schemeKey);   // rétrocompat : clé = ancien pattern
+    const step = ex.progressionRate || 0;
+    const nSets = sc.sets || parseInt(ex.sets) || 4;
+    const repsArr = String(sc.reps).includes('/') ? String(sc.reps).split('/') : null;
+    const defReps = repsArr ? null : sc.reps;
+    const oneRM = this.bestKnown1RM(exId);
+    const round = w => step ? Math.max(ex.baseWeight || 0, Math.round(w / step) * step) : Math.max(0, Math.round(w));
+    // charge de référence : 1RM connu, sinon on déduit un "1RM pseudo" depuis la prédiction EMA
+    let ref1RM = oneRM;
+    if (!ref1RM) { const p = this.predictSets(exId, 'flat'); const w = p.length ? Math.max(...p.map(s => s.weight || 0)) : 0; ref1RM = w > 0 ? Storage.epley(w, parseInt(ex.reps) || 5) : 0; }
+    // fatigue + deload appliqués au pourcentage effectif
+    const fatigue = Storage.getFatigue();
+    const fatigMult = fatigue > 7 ? 0.95 : 1.0;
+    const deload = this.shouldDeload(Storage.getSessions(6)) ? 0.9 : 1.0;
+    const pctAt = i => {
+      const { pctMin = 75, pctMax = 85 } = sc.intensity || {};
+      const t = nSets <= 1 ? 1 : i / (nSets - 1);
+      switch (sc.loadShape) {
+        case 'ascending': return pctMin + (pctMax - pctMin) * t;
+        case 'descending': return pctMax - (pctMax - pctMin) * t;
+        case 'pyramid': { const mid = (nSets - 1) / 2; const d = 1 - Math.abs(i - mid) / (mid || 1); return pctMin + (pctMax - pctMin) * d; }
+        case 'wave': { const w = i % 3; return pctMax - (pctMax - pctMin) * (w / 2); }
+        case 'drop': return i === nSets - 1 ? pctMin * 0.8 : pctMax;
+        default: return (pctMin + pctMax) / 2;
+      }
+    };
+    const showPct = step > 0 && ref1RM > 0;   // le % n'a de sens que sur un exercice chargé avec 1RM connu
+    return Array.from({ length: nSets }, (_, i) => {
+      const reps = repsArr ? (repsArr[i] || repsArr[repsArr.length - 1]) : defReps;
+      let weight = 0;
+      if (step && ref1RM > 0) weight = round(ref1RM * (pctAt(i) / 100) * fatigMult * deload);
+      const o = { weight, reps, rpe: 7, done: false };
+      if (showPct) o.pct = Math.round(pctAt(i));
+      return o;
+    });
   },
 
   shouldDeload(sessions) {
@@ -4123,7 +4296,7 @@ function renderProgram() {
 
   if (d.type === 'gym') {
     html += equipmentPickerHTML();
-    const built = ProgramEngine.buildSession(d.template, curEquip);
+    const built = getProgramPlan(curDayIdx, d.template);
     const insight = Coach.sessionInsight(d.template, curEquip);
     html += `<div class="ai-insight fade-up"><div class="ai-insight-header"><div class="ai-pulse"></div><span class="ai-title">🧠 Coach (local, 0 donnée envoyée)</span></div><div class="ai-text">${esc(insight)}</div></div>`;
     if (built?.warmup && WARMUPS[built.warmup]) {
@@ -4135,20 +4308,23 @@ function renderProgram() {
     <div style="display:flex;gap:6px;margin-bottom:12px"><button class="btn btn-outline btn-sm fade-up" style="flex:1" onclick="haptic();nav('library')">📚 Bibliothèque</button><button class="btn btn-outline btn-sm fade-up" style="flex:1" onclick="haptic();nav('tools')">🧮 Outils</button></div>`;
     (built?.exercises || []).forEach((item, i) => {
       const ex = EXERCISE_DB[item.id]; if (!ex) return;
-      const resolved = ProgramEngine.resolveForEquipment(item.id, curEquip);
+      const resolved = ProgramEngine.resolveForEquipment(item.id, curEquip, item.variantIdx);
       const pred = Coach.predictSets(item.id);
       const predMax = pred.length ? Math.max(...pred.map(s => s.weight || 0)) : 0;
-      html += `<div class="card card-interactive fade-up" ${a11y(resolved.name)} style="animation-delay:${.04 * i}s" onclick="haptic();showExDetail('${item.id}')">
-        <div class="ex-row-head" style="margin-bottom:3px"><span class="ex-num">${i + 1}</span><span style="font-size:9px;color:var(--text3);text-transform:uppercase;letter-spacing:.6px">${esc(item.slotLabel)}</span></div>
+      const swapped = !!item.swappedFrom;
+      html += `<div class="card fade-up" style="animation-delay:${.04 * i}s">
+        <div class="ex-row-head" style="margin-bottom:3px"><span class="ex-num">${i + 1}</span><span style="font-size:9px;color:var(--text3);text-transform:uppercase;letter-spacing:.6px">${esc(item.slotLabel)}</span>${swapped ? '<span class="chip-done">remplacé</span>' : ''}</div>
         <div style="display:flex;justify-content:space-between;align-items:flex-start">
-          <div style="flex:1">
+          <div style="flex:1;cursor:pointer" ${a11y('Détails ' + resolved.name)} onclick="haptic();showExDetail('${item.id}')">
             <div style="font-size:14px;font-weight:500">${esc(resolved.name)} ${resolved.isVariant ? '<span class="badge badge-blue" style="font-size:9px">variante</span>' : ''}</div>
             <div style="font-size:11px;color:var(--text2);margin-top:2px">${esc(ex.sets)}×${esc(ex.reps)} · ${ex.rest}s · ${esc(ex.tempo)}</div>
             <div class="muscle-list">${ex.muscles.slice(0, 3).map(m => `<span class="muscle-tag ${m === ex.primaryMuscle ? 'muscle-primary' : ''}">${esc(m)}</span>`).join('')}</div>
             ${ex.kneeImpact === 'eleve' && Storage.getProfile().health?.osgood ? `<div style="font-size:10px;color:var(--gold);margin-top:4px">⚠️ Genou : ${esc(ex.osgoodNote).slice(0, 80)}…</div>` : ''}
           </div>
-          <div style="text-align:right;margin-left:10px;flex-shrink:0"><div style="font-size:9px;color:var(--text3)">prédit</div><div style="font-family:var(--font-display);font-size:22px;color:var(--accent)">${predMax > 0 ? predMax + 'kg' : 'PDC'}</div></div>
-        </div></div>`;
+          <div style="text-align:right;margin-left:10px;flex-shrink:0"><div style="font-size:9px;color:var(--text3)">repère</div><div style="font-family:var(--font-display);font-size:22px;color:var(--accent)">${predMax > 0 ? predMax + 'kg' : 'PDC'}</div><div style="font-size:8px;color:var(--text4)">méthode choisie en séance</div></div>
+        </div>
+        <button class="btn btn-outline btn-sm btn-full" style="margin-top:8px" ${a11y('Remplacer ' + resolved.name)} onclick="event.stopPropagation();haptic();showSwap('program',${i})">⇄ Remplacer / alternative</button>
+      </div>`;
     });
   } else if (d.type === 'rugby') {
     html += `<div class="card fade-up"><div style="font-size:15px;font-weight:500;margin-bottom:8px">🏉 Entraînement club</div>
@@ -4178,7 +4354,74 @@ function toggleEquip(k) {
   haptic();
   if (curEquip.includes(k)) { if (curEquip.length > 1) curEquip = curEquip.filter(x => x !== k); }
   else curEquip.push(k);
+  curPlan = null;          // le matériel a changé → on régénère le plan
   renderProgram();
+}
+
+/* ===== PLAN DE SÉANCE (stable + remplaçable) =====
+   Construit une fois par jour/matériel ; conserve les remplacements/variantes choisis
+   pour que l'affichage du programme ET la séance lancée soient identiques. */
+let curPlan = null;   // { dayIdx, template, equipKey, equip, exercises:[{id, role, slotLabel, variantIdx}] }
+function getProgramPlan(dayIdx, template) {
+  const equipKey = Storage.equipKey(curEquip);
+  if (curPlan && curPlan.dayIdx === dayIdx && curPlan.template === template && curPlan.equipKey === equipKey) return curPlan;
+  const built = ProgramEngine.buildSession(template, curEquip);
+  curPlan = {
+    dayIdx, template, equipKey, equip: [...curEquip],
+    warmup: built?.warmup,
+    exercises: (built?.exercises || []).map(it => ({ id: it.id, role: it.role, slotLabel: it.slotLabel, variantIdx: null }))
+  };
+  return curPlan;
+}
+
+/* ===== REMPLACER UN EXERCICE (programme ou séance) =====
+   context: 'program' (modifie curPlan) | 'session' (modifie curSession) */
+function showSwap(context, idx) {
+  const item = context === 'session' ? curSession.exercises[idx] : curPlan.exercises[idx];
+  const equip = context === 'session' ? curSession.equip : curEquip;
+  const ex = EXERCISE_DB[item.id]; if (!ex) return;
+  const { variants, swaps } = ProgramEngine.alternativesFor(item.id, item.role, equip);
+  const osgood = Storage.getProfile().health?.osgood;
+  const kneeBadge = e => e.kneeImpact === 'eleve' ? '<span class="badge badge-orange" style="font-size:9px">genou ⚠️</span>' : e.kneeImpact === 'faible' ? '<span class="badge badge-green" style="font-size:9px">genou ✓</span>' : '';
+  let html = `<div class="sheet-handle"></div><div class="sheet-title">Remplacer l'exercice</div>
+    <div class="sheet-sub">${esc(ex.name)} · blessé, gêné, ou envie de changer ? Choisis une option.</div>`;
+  // Option : revenir à l'exercice d'origine si déjà remplacé
+  if (item.swappedFrom) html += `<button class="btn btn-ghost btn-full btn-sm" style="margin-bottom:10px" onclick="applySwap('${context}',${idx},'restore')">↩︎ Revenir à « ${esc(EXERCISE_DB[item.swappedFrom]?.name || '')} »</button>`;
+  if (variants.length) {
+    html += `<div class="section-label">Variantes (même mouvement)</div>`;
+    html += variants.map(v => `<div class="card-sm card-interactive" ${a11y('Variante ' + v.name)} onclick="applySwap('${context}',${idx},'variant',${v.index})">
+      <div style="display:flex;justify-content:space-between;align-items:center"><div><div style="font-size:13px;font-weight:500">${esc(v.name)}</div>
+      <div style="font-size:10px;color:var(--text3)">${(v.equipmentProfiles || []).map(p => EQUIPMENT_PROFILES[p]?.label || p).join(', ')}</div></div>
+      ${item.variantIdx === v.index ? '<span class="chip-done">actuel</span>' : '<span style="color:var(--text3)">›</span>'}</div></div>`).join('');
+  }
+  if (swaps.length) {
+    html += `<div class="section-label">Autres exercices équivalents${osgood ? ' (genou-friendly en premier)' : ''}</div>`;
+    html += swaps.slice(0, 10).map(id => { const e = EXERCISE_DB[id]; return `<div class="card-sm card-interactive" ${a11y('Remplacer par ' + e.name)} onclick="applySwap('${context}',${idx},'exercise','${id}')">
+      <div style="display:flex;justify-content:space-between;align-items:center"><div style="flex:1"><div style="font-size:13px;font-weight:500">${esc(e.name)} ${kneeBadge(e)}</div>
+      <div style="font-size:10px;color:var(--text3)">${esc(e.primaryMuscle)} · ${esc(e.sets)}×${esc(e.reps)}</div></div><span style="color:var(--text3)">›</span></div></div>`; }).join('');
+  }
+  if (!variants.length && !swaps.length) html += `<div class="empty-state"><span class="emoji">🤷</span><p>Aucune alternative trouvée pour ce mouvement avec ton matériel.</p></div>`;
+  html += `<button class="btn btn-outline btn-full" style="margin-top:12px" onclick="closeSheet('generic-sheet')">Annuler</button>`;
+  openSheet('generic-sheet', html);
+}
+function applySwap(context, idx, kind, arg) {
+  if (context === 'program' && !curPlan) { const wk = Storage.getWeek()[curDayIdx]; if (wk) getProgramPlan(curDayIdx, wk.template); }
+  if (context === 'session' && !curSession) return;
+  const list = context === 'session' ? curSession && curSession.exercises : curPlan && curPlan.exercises;
+  if (!list || !list[idx]) return;
+  const target = list[idx];
+  if (kind === 'variant') {
+    target.variantIdx = (target.variantIdx === arg) ? null : arg;   // retoggle = retire la variante
+  } else if (kind === 'exercise') {
+    if (!target.swappedFrom) target.swappedFrom = target.id;         // mémorise l'original
+    target.id = arg; target.variantIdx = null;
+    if (context === 'session') { target.sets = Coach.schemeSets(arg, target.pattern || 'straight'); }
+  } else if (kind === 'restore') {
+    if (target.swappedFrom) { target.id = target.swappedFrom; target.swappedFrom = null; target.variantIdx = null; if (context === 'session') target.sets = Coach.schemeSets(target.id, target.pattern || 'straight'); }
+  }
+  haptic('medium'); closeSheet('generic-sheet');
+  toast('Exercice remplacé ✓', 'success', 1500);
+  if (context === 'session') renderSession(); else renderProgram();
 }
 function showWarmup(key) {
   const wu = WARMUPS[key]; if (!wu) return;
@@ -4248,14 +4491,15 @@ function saveWeekEditor() {
 function startSession(dayIdx) {
   const week = Storage.getWeek();
   const day = week[dayIdx];
-  const built = ProgramEngine.buildSession(day.template, curEquip);
-  if (!built || !built.exercises.length) { toast('Aucun exercice pour ce matériel', 'warn'); return; }
+  const plan = getProgramPlan(dayIdx, day.template);   // reprend les remplacements/variantes choisis
+  if (!plan || !plan.exercises.length) { toast('Aucun exercice pour ce matériel', 'warn'); return; }
   const equipKey = Storage.equipKey(curEquip);
+  const defScheme = (Coach.schemesForTemplate(day.template) || [])[0] || 'straight';
   curSession = {
     dayIdx, dayLabel: day.label, startTime: Date.now(), equip: [...curEquip],
-    exercises: built.exercises.map(item => ({
-      id: item.id, equipKey,
-      pattern: 'flat', sets: Coach.predictSets(item.id, 'flat'),
+    exercises: plan.exercises.map(item => ({
+      id: item.id, equipKey, role: item.role, variantIdx: item.variantIdx ?? null, swappedFrom: item.swappedFrom || null,
+      pattern: defScheme, sets: Coach.schemeSets(item.id, defScheme),
       note: '', expanded: false, slotLabel: item.slotLabel
     }))
   };
@@ -4284,25 +4528,27 @@ function renderSession() {
 
   curSession.exercises.forEach((st, ei) => {
     const ex = EXERCISE_DB[st.id]; if (!ex) return;
-    const resolved = ProgramEngine.resolveForEquipment(st.id, curSession.equip);
+    const resolved = ProgramEngine.resolveForEquipment(st.id, curSession.equip, st.variantIdx);
     const allDone = st.sets.length > 0 && st.sets.every(s => s.done);
     const doneCnt = st.sets.filter(s => s.done).length;
     html += `<div class="card" id="ex-card-${ei}" style="${allDone ? 'border-color:rgba(15,186,130,.3);' : ''}">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;cursor:pointer" onclick="toggleExCard(${ei})">
         <div style="flex:1"><div style="display:flex;align-items:center;gap:8px"><span style="font-size:14px;font-weight:500;${allDone ? 'color:var(--text2)' : ''}">${esc(resolved.name)}</span>
+        ${resolved.isVariant ? '<span class="badge badge-blue" style="font-size:9px">variante</span>' : ''}${st.swappedFrom ? '<span class="chip-done">remplacé</span>' : ''}
         ${allDone ? '<span class="badge badge-green" style="font-size:10px">✓</span>' : `<span style="font-size:11px;color:var(--text3)">${doneCnt}/${st.sets.length}</span>`}</div>
         <div style="font-size:11px;color:var(--text3);margin-top:1px">${esc(ex.sets)}×${esc(ex.reps)} · ${ex.rest}s repos · ${esc(ex.tempo)}</div></div>
         <div style="display:flex;align-items:center;gap:6px"><button class="btn btn-xs btn-outline" onclick="event.stopPropagation();haptic();showExDetail('${st.id}')">Guide</button><span style="color:var(--text3)">${st.expanded ? '▲' : '▼'}</span></div>
       </div>
       ${st.expanded ? `
-      <div style="margin:10px 0 6px"><div class="input-label">Progression</div>
-        <div class="pattern-chips">${['flat', 'ascending', 'descending', 'pyramid', 'drop'].map(p => `<div class="pattern-chip ${st.pattern === p ? 'active' : ''}" onclick="setPattern(${ei},'${p}')">${{ flat: 'Plat', ascending: 'Montée', descending: 'Descente', pyramid: 'Pyramide', drop: 'Drop' }[p]}</div>`).join('')}</div></div>
+      <div style="margin:10px 0 6px"><div class="input-label">Méthode (selon l'objectif du jour)</div>
+        <div class="pattern-chips">${Coach.schemesForTemplate(Storage.getWeek()[curSession.dayIdx]?.template).map(sk => { const sc = SET_SCHEMES[sk]; return `<div class="pattern-chip ${st.pattern === sk ? 'active' : ''}" ${a11y(sc.label)} title="${esc(sc.desc)}" onclick="setPattern(${ei},'${sk}')">${esc(sc.short)}</div>`; }).join('')}</div>
+        ${SET_SCHEMES[st.pattern] ? `<div style="font-size:10px;color:var(--text3);margin-top:5px">${esc(SET_SCHEMES[st.pattern].desc)}${SET_SCHEMES[st.pattern].intensity?.pctMin ? ` · ~${SET_SCHEMES[st.pattern].intensity.pctMin}-${SET_SCHEMES[st.pattern].intensity.pctMax}% 1RM` : ''}</div>` : ''}</div>
       <div style="display:flex;gap:6px;margin:6px 0"><button class="btn btn-xs ${st.tempoTimer ? 'btn-primary' : 'btn-outline'}" onclick="toggleTempoTimer(${ei})">⏱ TUT ${st.tempoTimer ? 'ON' : 'OFF'}</button>${st.tempoTimer ? `<button class="btn btn-xs btn-gold" onclick="runTempoTimer(${ei})">▶ Chronométrer</button>` : ''}</div>
       <div class="series-header"><span></span><span>POIDS</span><span>REPS</span><span>RPE</span><span></span></div>
       <div class="series-grid" id="series-grid-${ei}">${st.sets.map((set, si) => seriesRow(ei, si, set)).join('')}</div>
       <div style="display:flex;gap:6px;margin-top:8px"><button class="btn btn-outline btn-sm" style="flex:1" onclick="addSet(${ei})">+ Série</button>${st.sets.length > 1 ? `<button class="btn btn-outline btn-sm" onclick="removeSet(${ei})">− Série</button>` : ''}</div>
       <div style="margin-top:10px"><div class="input-label">Note</div><textarea class="input input-sm" rows="2" placeholder="Ressenti, technique, douleur genou…" id="ex-note-${ei}">${esc(st.note || '')}</textarea></div>
-      <button class="btn btn-outline btn-full" style="margin-top:8px" onclick="haptic();startRest(${ex.rest})">⏱ Repos ${ex.rest}s</button>` : ''}
+      <div style="display:flex;gap:6px;margin-top:8px"><button class="btn btn-outline" style="flex:1" onclick="haptic();startRest(${ex.rest})">⏱ Repos ${ex.rest}s</button><button class="btn btn-outline" ${a11y('Remplacer ' + resolved.name)} onclick="haptic();showSwap('session',${ei})">⇄ Remplacer</button></div>` : ''}
     </div>`;
   });
 
@@ -4319,14 +4565,14 @@ function renderSession() {
 }
 function seriesRow(ei, si, set) {
   return `<div class="series-row" id="srow-${ei}-${si}">
-    <div class="series-num">${si + 1}</div>
+    <div class="series-num">${si + 1}${set.pct ? `<div style="font-size:8px;color:var(--text3);font-weight:400">${set.pct}%</div>` : ''}</div>
     <input class="input-sm input" type="number" step="0.5" value="${set.weight || ''}" placeholder="kg" oninput="updateSet(${ei},${si},'weight',+this.value)" style="text-align:center;font-weight:500">
     <input class="input-sm input" type="text" value="${esc(set.reps || '')}" placeholder="reps" oninput="updateSet(${ei},${si},'reps',this.value)" style="text-align:center">
     <input class="input-sm input" type="number" min="1" max="10" value="${set.rpe || 7}" oninput="updateSet(${ei},${si},'rpe',+this.value)" style="text-align:center">
     <button class="series-done-btn ${set.done ? 'checked' : ''}" aria-label="Valider la série ${si + 1}" aria-pressed="${set.done}" onclick="haptic('medium');toggleSetDone(${ei},${si})">${set.done ? '✓' : ''}</button></div>`;
 }
 function toggleExCard(ei) { if (!curSession) return; const n = document.getElementById(`ex-note-${ei}`); if (n) curSession.exercises[ei].note = n.value; curSession.exercises[ei].expanded = !curSession.exercises[ei].expanded; renderSession(); }
-function setPattern(ei, p) { haptic(); const st = curSession.exercises[ei]; st.pattern = p; st.sets = Coach.predictSets(st.id, p); renderSession(); }
+function setPattern(ei, p) { haptic(); const st = curSession.exercises[ei]; st.pattern = p; st.sets = Coach.schemeSets(st.id, p); renderSession(); }
 function updateSet(ei, si, field, val) { curSession.exercises[ei].sets[si][field] = val; }
 function addSet(ei) { const st = curSession.exercises[ei]; const last = st.sets[st.sets.length - 1] || { weight: 0, reps: 8 }; st.sets.push({ weight: last.weight, reps: last.reps, rpe: 7, done: false }); renderSession(); }
 function removeSet(ei) { const st = curSession.exercises[ei]; if (st.sets.length > 1) st.sets.pop(); renderSession(); }
@@ -5030,12 +5276,33 @@ function renderNutrition() {
   if (!day) { day = { date: new Date().toISOString(), meals: [{ name: 'Petit-déj', emoji: '🌅', items: [] }, { name: 'Déjeuner', emoji: '🍽️', items: [] }, { name: 'Collation', emoji: '🍎', items: [] }, { name: 'Dîner', emoji: '🌙', items: [] }, { name: 'Après séance', emoji: '🥤', items: [] }] }; }
   const tot = day.meals.reduce((a, m) => { m.items.forEach(i => { const q = (i.qty || 100) / 100; a.kcal += (i.kcal || 0) * q; a.p += (i.p || 0) * q; a.c += (i.c || 0) * q; a.f += (i.f || 0) * q; }); return a; }, { kcal: 0, p: 0, c: 0, f: 0 });
   const bar = (lbl, val, max, cls) => `<div style="margin-bottom:8px"><div class="prog-header"><span class="prog-label">${lbl}</span><span class="prog-val">${Math.round(val)}/${max}</span></div><div class="prog-bg"><div class="prog-fill ${cls}" style="width:${Math.min(100, val / max * 100)}%"></div></div></div>`;
-  document.getElementById('page-nutrition').innerHTML = pageHeader('NUTRITION', '', { back: true }) + `<div class="px">
+  const dayType = (Storage.getWeek()[todayDayIdx()] || {}).type;
+  const isTraining = dayType === 'gym' || dayType === 'rugby';
+  document.getElementById('page-nutrition').innerHTML = pageHeader('NUTRITION', isTraining ? "Jour d'entraînement — mange autour de ta séance" : 'Jour sans séance', { back: true }) + `<div class="px">
     <div class="card fade-up">${bar('Calories', tot.kcal, goal.kcal, '')}${bar('Protéines', tot.p, goal.protein, 'prog-fill-blue')}${bar('Glucides', tot.c, goal.carbs, 'prog-fill-gold')}${bar('Lipides', tot.f, goal.fat, 'prog-fill-red')}</div>
+    <button class="btn btn-outline btn-full fade-up" style="margin-bottom:10px" onclick="haptic();showNutritionGuide()">🍽️ Quoi manger avant / pendant / après ?</button>
     ${day.meals.map((m, mi) => `<div class="card fade-up"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><span style="font-weight:600">${m.emoji} ${esc(m.name)}</span><button class="btn btn-xs btn-outline" onclick="addFoodSheet(${mi})">+ Aliment</button></div>
       ${m.items.length ? m.items.map((i, ii) => `<div class="food-log-item"><div class="food-icon">${i.emoji || '🍴'}</div><div class="food-name">${esc(i.name)}<div class="food-sub">${i.qty || 100}g</div></div><div class="food-kcal">${Math.round((i.kcal || 0) * ((i.qty || 100) / 100))} kcal</div><button class="btn btn-ghost btn-xs" onclick="removeFood(${mi},${ii})">✕</button></div>`).join('') : '<div style="font-size:11px;color:var(--text3)">Vide</div>'}</div>`).join('')}
   </div>`;
   window._nutDay = day;
+}
+function showNutritionGuide() {
+  const N = NUTRITION_TIMING;
+  const dayType = (Storage.getWeek()[todayDayIdx()] || {}).type;
+  const isTraining = dayType === 'gym' || dayType === 'rugby';
+  const block = b => `<div class="card-sm" style="margin-bottom:10px"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px"><div style="font-size:14px;font-weight:600">${b.icon} ${esc(b.label)}</div><span class="badge badge-gray">${esc(b.when)}</span></div>
+    <div style="font-size:11px;color:var(--text2);margin-bottom:6px">${esc(b.goal)}</div>
+    ${b.items.map(it => `<div style="display:flex;gap:8px;align-items:flex-start;padding:5px 0;border-top:.5px solid var(--border)"><span style="font-size:16px" aria-hidden="true">${it.emoji}</span><div><div style="font-size:12px;font-weight:500">${esc(it.food)}</div><div style="font-size:10px;color:var(--text3)">${esc(it.why)}</div></div></div>`).join('')}</div>`;
+  const html = `<div class="sheet-handle"></div><div class="sheet-title">Manger autour de la séance</div>
+    <div class="sheet-sub">${esc(N.intro)}</div>
+    ${!isTraining ? `<div class="feel-box"><p>${esc(N.rest)}</p></div>` : ''}
+    ${N.blocks.map(block).join('')}
+    <div class="section-label">${esc(N.mobility.label)}</div>
+    <div style="font-size:11px;color:var(--text3);margin-bottom:6px">${esc(N.mobility.note)}</div>
+    ${N.mobility.items.map(it => `<div style="display:flex;gap:8px;align-items:flex-start;padding:5px 0;border-top:.5px solid var(--border)"><span style="font-size:16px" aria-hidden="true">${it.emoji}</span><div><div style="font-size:12px;font-weight:500">${esc(it.food)}</div><div style="font-size:10px;color:var(--text3)">${esc(it.why)}</div></div></div>`).join('')}
+    <div class="card-sm" style="margin-top:12px;font-size:10px;color:var(--text3)">ℹ️ Repères généraux pour un sportif en bonne santé, pas un avis médical. Adapte aux quantités qui te conviennent.</div>
+    <button class="btn btn-outline btn-full" style="margin-top:10px" onclick="closeSheet('generic-sheet')">Fermer</button>`;
+  openSheet('generic-sheet', html);
 }
 function addFoodSheet(mi) {
   openSheet('generic-sheet', `<div class="sheet-handle"></div><div class="sheet-title">Ajouter un aliment</div>
