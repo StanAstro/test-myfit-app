@@ -17,6 +17,8 @@ function tick(ms, frames = 1) { for (let f = 0; f < frames; f++) { NOW += ms / f
 global.navigator = { vibrate: () => {}, serviceWorker: { register: () => Promise.resolve() } };
 global.location = { protocol: 'file:', reload() {} };
 global.window = global; global.scrollTo = () => {};
+global.matchMedia = () => ({ matches: false, addEventListener: () => {} });
+global.getComputedStyle = () => ({ getPropertyValue: () => '' });
 global.Chart = function () { return { destroy() {} }; };
 global.AudioContext = function () { return { state: 'running', resume() {}, createOscillator: () => ({ connect() {}, start() {}, stop() {}, frequency: {}, type: '' }), createGain: () => ({ connect() {}, gain: {} }), currentTime: 0, destination: {} }; };
 global.confirm = () => true;
@@ -39,7 +41,7 @@ global.document = {
   readyState: 'complete',
   getElementById: id => reg[id] = reg[id] || makeEl(id),
   querySelector: () => makeEl('q'), querySelectorAll: () => [],
-  createElement: () => makeEl('new'), addEventListener() {}, body: makeEl('body')
+  createElement: () => makeEl('new'), addEventListener() {}, body: makeEl('body'), documentElement: makeEl('html')
 };
 
 const fs = require('fs'), path = require('path'), vm = require('vm');

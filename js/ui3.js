@@ -52,9 +52,10 @@ function renderStatsBody(body, s) {
     ⚠️ La <b>densité osseuse</b> ne peut pas être estimée par une app : elle nécessite un examen DEXA. Ne t'y fie pas pour un diagnostic — consulte un professionnel.</div>`;
   body.innerHTML = html;
   if (bl.length >= 2) {
+    const pal = chartPalette();
     lineChart('chart-body', bl.map(b => fmtDate(b.date)), [
-      { label: 'Masse grasse %', data: bl.map(b => b.bodyFat ?? null), borderColor: '#f0a030', backgroundColor: 'rgba(240,160,48,.1)', fill: false },
-      { label: 'Poids (kg)', data: bl.map(b => b.weight ?? null), borderColor: '#0fba82', backgroundColor: 'rgba(15,186,130,.1)', fill: false }
+      { label: 'Masse grasse %', data: bl.map(b => b.bodyFat ?? null), borderColor: pal.gold, backgroundColor: pal.goldDim, fill: false },
+      { label: 'Poids (kg)', data: bl.map(b => b.weight ?? null), borderColor: pal.accent, backgroundColor: pal.accentDim, fill: false }
     ]);
   }
 }
@@ -94,23 +95,26 @@ function saveBodyEntry() {
   if (res && res.ok === false) { toast('Échec enregistrement : ' + res.error, 'error'); return; }
   closeSheet('generic-sheet'); toast('Mesures enregistrées ✓'); renderStats();
 }
-/* Helper générique de graphique ligne (réutilisé partout) */
+/* Helper générique de graphique ligne (réutilisé partout, couleurs selon le thème) */
 function lineChart(canvasId, labels, datasets, opts = {}) {
   const c = document.getElementById(canvasId); if (!c || !window.Chart) return;
   if (charts[canvasId]) { charts[canvasId].destroy(); }
+  const txt = themeColor('--text3', '#73738c'), txt2 = themeColor('--text2', '#9b9bb2'), grid = themeColor('--grid', 'rgba(255,255,255,.05)');
   charts[canvasId] = new Chart(c, {
     type: 'line',
     data: { labels, datasets: datasets.map(d => ({ tension: .3, pointRadius: 2, borderWidth: 2, fill: d.fill ?? false, ...d })) },
     options: {
-      plugins: { legend: { display: datasets.length > 1, labels: { color: '#9b9bb2', boxWidth: 10, font: { size: 10 } } } },
+      plugins: { legend: { display: datasets.length > 1, labels: { color: txt2, boxWidth: 10, font: { size: 10 } } } },
       scales: {
-        x: { ticks: { color: '#73738c', maxTicksLimit: 6, font: { size: 9 } }, grid: { display: false } },
-        y: { ticks: { color: '#73738c', font: { size: 9 } }, grid: { color: 'rgba(255,255,255,.04)' }, reverse: !!opts.reverse }
+        x: { ticks: { color: txt, maxTicksLimit: 6, font: { size: 9 } }, grid: { display: false } },
+        y: { ticks: { color: txt, font: { size: 9 } }, grid: { color: grid }, reverse: !!opts.reverse }
       },
       maintainAspectRatio: false, animation: { duration: 500 }
     }
   });
 }
+// Couleurs d'accent/or/bleu selon le thème, pour les datasets
+function chartPalette() { return { accent: themeColor('--accent', '#0fba82'), accentDim: themeColor('--accent-dim', 'rgba(15,186,130,.12)'), gold: themeColor('--gold', '#f0a030'), goldDim: themeColor('--gold-dim', 'rgba(240,160,48,.12)'), blue: themeColor('--blue', '#4d9ef5'), blueDim: themeColor('--blue-dim', 'rgba(77,158,245,.12)'), grid: themeColor('--grid', 'rgba(255,255,255,.05)'), txt: themeColor('--text3', '#73738c'), txt2: themeColor('--text2', '#9b9bb2') }; }
 
 function renderStatsOverview(body, s) {
   const wk = Coach.weekAnalysis(s.sessionLogs.slice(0, 7));
@@ -125,11 +129,12 @@ function renderStatsOverview(body, s) {
   <div class="ai-insight fade-up"><div class="ai-insight-header"><div class="ai-pulse"></div><span class="ai-title">🧠 Analyse semaine</span></div><div class="ai-text">RPE moyen : <b>${wk.avgRpe}</b><br>${esc(wk.recommendation)}</div></div>
   <div class="card fade-up"><div class="input-label">Poids corporel</div><div class="chart-wrap chart-160"><canvas id="chart-weight"></canvas></div></div>
   ${wkKeys.length >= 2 ? `<div class="card fade-up"><div class="input-label">Charge d'entraînement par semaine (tonnes)</div><div class="chart-wrap chart-140"><canvas id="chart-tonnage"></canvas></div></div>` : ''}`;
+  const pal = chartPalette();
   const data = s.weightLog.slice(-30);
-  lineChart('chart-weight', data.map(w => fmtDate(w.date)), [{ label: 'Poids', data: data.map(w => w.weight), borderColor: '#0fba82', backgroundColor: 'rgba(15,186,130,.12)', fill: true }]);
+  lineChart('chart-weight', data.map(w => fmtDate(w.date)), [{ label: 'Poids', data: data.map(w => w.weight), borderColor: pal.accent, backgroundColor: pal.accentDim, fill: true }]);
   if (wkKeys.length >= 2) {
     const c = document.getElementById('chart-tonnage');
-    if (c && window.Chart) { if (charts['chart-tonnage']) charts['chart-tonnage'].destroy(); charts['chart-tonnage'] = new Chart(c, { type: 'bar', data: { labels: wkKeys.map(k => 'S' + k.slice(-2)), datasets: [{ data: wkKeys.map(k => +(weeks[k] / 1000).toFixed(1)), backgroundColor: 'rgba(77,158,245,.5)', borderColor: '#4d9ef5', borderWidth: 1, borderRadius: 4 }] }, options: { plugins: { legend: { display: false } }, scales: { x: { ticks: { color: '#73738c', font: { size: 9 } }, grid: { display: false } }, y: { ticks: { color: '#73738c', font: { size: 9 } }, grid: { color: 'rgba(255,255,255,.04)' } } }, maintainAspectRatio: false } }); }
+    if (c && window.Chart) { if (charts['chart-tonnage']) charts['chart-tonnage'].destroy(); charts['chart-tonnage'] = new Chart(c, { type: 'bar', data: { labels: wkKeys.map(k => 'S' + k.slice(-2)), datasets: [{ data: wkKeys.map(k => +(weeks[k] / 1000).toFixed(1)), backgroundColor: pal.blueDim, borderColor: pal.blue, borderWidth: 1, borderRadius: 4 }] }, options: { plugins: { legend: { display: false } }, scales: { x: { ticks: { color: pal.txt, font: { size: 9 } }, grid: { display: false } }, y: { ticks: { color: pal.txt, font: { size: 9 } }, grid: { color: pal.grid } } }, maintainAspectRatio: false } }); }
   }
 }
 function renderStatsExercises(body, s) {
@@ -155,7 +160,7 @@ function renderStatsExercises(body, s) {
   ids.forEach((id, i) => {
     const list = Storage.getForcePRsForExercise(id);
     const allHist = list.flatMap(pr => pr.history).sort((a, b) => new Date(a.date) - new Date(b.date));
-    if (allHist.length >= 2) lineChart('chart-ex-' + i, allHist.map(h => fmtDate(h.date)), [{ label: '1RM', data: allHist.map(h => h.est1rm), borderColor: '#0fba82', backgroundColor: 'rgba(15,186,130,.12)', fill: true }]);
+    if (allHist.length >= 2) { const pal = chartPalette(); lineChart('chart-ex-' + i, allHist.map(h => fmtDate(h.date)), [{ label: '1RM', data: allHist.map(h => h.est1rm), borderColor: pal.accent, backgroundColor: pal.accentDim, fill: true }]); }
   });
 }
 function renderStatsMuscles(body, s) {
@@ -166,32 +171,40 @@ function renderStatsMuscles(body, s) {
   const max = entries[0][1] || 1;
   body.innerHTML = `<div class="card fade-up"><div class="input-label">Répartition du volume par muscle</div><div class="chart-wrap" style="height:${Math.max(160, entries.length * 26)}px;margin-top:8px"><canvas id="chart-muscles"></canvas></div></div>`
     + entries.map(([m, v]) => `<div class="card-sm fade-up"><div class="prog-header"><span class="prog-label">${esc(m)}</span><span class="prog-val">${(v / 1000).toFixed(1)}t</span></div><div class="prog-bg"><div class="prog-fill" style="width:${v / max * 100}%"></div></div></div>`).join('');
-  const c = document.getElementById('chart-muscles');
-  if (c && window.Chart) { if (charts['chart-muscles']) charts['chart-muscles'].destroy(); charts['chart-muscles'] = new Chart(c, { type: 'bar', data: { labels: entries.map(e => e[0]), datasets: [{ data: entries.map(e => +(e[1] / 1000).toFixed(1)), backgroundColor: 'rgba(15,186,130,.5)', borderColor: '#0fba82', borderWidth: 1, borderRadius: 4 }] }, options: { indexAxis: 'y', plugins: { legend: { display: false } }, scales: { x: { ticks: { color: '#73738c', font: { size: 9 } }, grid: { color: 'rgba(255,255,255,.04)' } }, y: { ticks: { color: '#9b9bb2', font: { size: 9 } }, grid: { display: false } } }, maintainAspectRatio: false } }); }
+  const c = document.getElementById('chart-muscles'); const pal = chartPalette();
+  if (c && window.Chart) { if (charts['chart-muscles']) charts['chart-muscles'].destroy(); charts['chart-muscles'] = new Chart(c, { type: 'bar', data: { labels: entries.map(e => e[0]), datasets: [{ data: entries.map(e => +(e[1] / 1000).toFixed(1)), backgroundColor: pal.accentDim, borderColor: pal.accent, borderWidth: 1, borderRadius: 4 }] }, options: { indexAxis: 'y', plugins: { legend: { display: false } }, scales: { x: { ticks: { color: pal.txt, font: { size: 9 } }, grid: { color: pal.grid } }, y: { ticks: { color: pal.txt2, font: { size: 9 } }, grid: { display: false } } }, maintainAspectRatio: false } }); }
 }
 const ATH_LABELS = Object.fromEntries(Object.entries(ATH_TESTS).map(([k, v]) => [k, v.label]));
 const ATH_LOWER_BETTER = new Set(Object.entries(ATH_TESTS).filter(([k, v]) => v.better === 'low').map(([k]) => k));
+// Résout un store-key éventuellement paramétrique (ex. "sprint@30") en libellé + sens
+function athMeta(storeKey) {
+  const [base, param] = storeKey.split('@');
+  const t = ATH_TESTS[base] || {};
+  const label = (t.parametric && param) ? `${t.label} ${param} ${t.parametric.unit}` : (t.label || storeKey);
+  return { base, param, label, lower: t.better === 'low' };
+}
 function renderStatsAthletics(body, s) {
   const ath = Storage.getAthleticPRs();
   const entries = Object.entries(ath);
   body.innerHTML = `<div class="ai-insight fade-up"><div class="ai-insight-header"><div class="ai-pulse"></div><span class="ai-title">⚡ Profil athlétique</span></div><div class="ai-text">Suis l'évolution de ta vitesse, ta détente et ton agilité. Pour les sprints et l'agilité, plus la courbe descend, mieux c'est.</div></div>
   ${entries.length ? entries.map(([id, pr], i) => {
+    const meta = athMeta(id);
     const h = (pr.history || []);
     const prev = h.length >= 2 ? h[h.length - 2].value : null;
     const trend = prev != null ? (pr.value - prev) : null;
-    const better = trend != null ? (ATH_LOWER_BETTER.has(id) ? trend < 0 : trend > 0) : null;
+    const better = trend != null ? (meta.lower ? trend < 0 : trend > 0) : null;
     const proj = Coach.projectAthletic(id, 8);
-    const improving = proj && proj.points >= 3 && proj.r2 >= 0.5 && (ATH_LOWER_BETTER.has(id) ? proj.perWeek < 0 : proj.perWeek > 0);
+    const improving = proj && proj.points >= 3 && proj.r2 >= 0.5 && (meta.lower ? proj.perWeek < 0 : proj.perWeek > 0);
     const projHtml = improving ? `<div style="font-size:10px;color:var(--accent);margin-top:6px">🎯 Projeté à +8 sem. : <b>${proj.projected} ${esc(pr.unit)}</b> (fiabilité ${Math.round(proj.r2 * 100)}%)</div>` : '';
     return `<div class="card fade-up" style="animation-delay:${.03 * i}s"><div style="display:flex;justify-content:space-between;align-items:center">
-      <div><div style="font-size:13px;font-weight:600">${esc(ATH_LABELS[id] || id)}</div><div style="font-size:10px;color:var(--text3)">${h.length} mesure(s)${trend != null ? ' · <span style="color:' + (better ? 'var(--accent)' : 'var(--gold)') + '">' + (trend > 0 ? '+' : '') + Math.round(trend * 100) / 100 + esc(pr.unit) + '</span>' : ''}</div></div>
+      <div><div style="font-size:13px;font-weight:600">${esc(meta.label)}</div><div style="font-size:10px;color:var(--text3)">meilleur ${pr.allBest ?? pr.value} · ${h.length} mesure(s)${trend != null ? ' · dernier <span style="color:' + (better ? 'var(--accent)' : 'var(--gold)') + '">' + (trend > 0 ? '+' : '') + Math.round(trend * 100) / 100 + esc(pr.unit) + '</span>' : ''}</div></div>
       <div style="font-family:var(--font-display);font-size:20px;color:var(--accent)">${pr.value} ${esc(pr.unit)}</div></div>
       ${h.length >= 2 ? `<div class="chart-wrap" style="height:90px;margin-top:8px"><canvas id="chart-ath-${i}"></canvas></div>` : ''}${projHtml}</div>`;
   }).join('') : `<div class="empty-state"><span class="emoji">⚡</span><p>Aucun test enregistré. Va dans Records → Qualités athlétiques.</p></div>`}
   <button class="btn btn-primary btn-full fade-up" style="margin-top:10px" onclick="nav('prs')">+ Enregistrer un test</button>`;
   entries.forEach(([id, pr], i) => {
     const h = pr.history || [];
-    if (h.length >= 2) lineChart('chart-ath-' + i, h.map(x => fmtDate(x.date)), [{ label: ATH_LABELS[id] || id, data: h.map(x => x.value), borderColor: '#4d9ef5', backgroundColor: 'rgba(77,158,245,.12)', fill: true }], { reverse: ATH_LOWER_BETTER.has(id) });
+    if (h.length >= 2) { const pal = chartPalette(); lineChart('chart-ath-' + i, h.map(x => fmtDate(x.date)), [{ label: athMeta(id).label, data: h.map(x => x.value), borderColor: pal.blue, backgroundColor: pal.blueDim, fill: true }], { reverse: athMeta(id).lower }); }
   });
 }
 
@@ -242,6 +255,11 @@ function renderProfile() {
     ${toggleRow('Osgood-Schlatter (genoux)', 'osgood', p.health?.osgood)}
     ${toggleRow('Douleurs cou/nuque', 'neckPain', p.health?.neckPain)}
     ${toggleRow('Travail postural', 'posture', p.health?.posture)}</div>
+
+  <div class="card fade-up"><div class="input-label">Apparence</div>
+    <div class="seg" role="group" aria-label="Thème de l'application">
+      ${['system', 'light', 'dark'].map(t => `<button class="seg-btn ${Theme.get() === t ? 'active' : ''}" aria-pressed="${Theme.get() === t}" onclick="Theme.set('${t}');renderProfile()">${{ system: '🌓 Système', light: '☀️ Clair', dark: '🌙 Sombre' }[t]}</button>`).join('')}
+    </div></div>
 
   <div class="card fade-up"><div class="input-label">Réglages</div>
     ${toggleRowSetting('Démarrer le repos auto', 'restAutoStart', set.restAutoStart)}
@@ -379,6 +397,7 @@ function renderPlateMath() {
 
 /* ===== INIT ===== */
 function initApp() {
+  Theme.init();
   Storage.get();
   if (Storage._corrupt) {
     const snaps = Storage.listSnapshots();

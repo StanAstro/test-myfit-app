@@ -11,6 +11,8 @@ global.navigator = { vibrate: () => {}, serviceWorker: { register: () => Promise
 global.location = { protocol: 'file:', reload: () => {} };
 global.window = global;
 global.scrollTo = () => {};
+global.matchMedia = () => ({ matches: false, addEventListener: () => {} });
+global.getComputedStyle = () => ({ getPropertyValue: () => '' });
 global.Chart = function () { return { destroy() {} }; };
 global.AudioContext = function () { return { createOscillator: () => ({ connect() {}, start() {}, stop() {}, frequency: {}, type: '' }), createGain: () => ({ connect() {}, gain: {} }), currentTime: 0, destination: {} }; };
 
@@ -19,8 +21,8 @@ function makeEl() {
     _children: [], style: {}, dataset: {}, classList: { _s: new Set(), add(...c) { c.forEach(x => this._s.add(x)); }, remove(...c) { c.forEach(x => this._s.delete(x)); }, toggle(c, f) { if (f) this._s.add(c); else this._s.delete(c); }, contains(c) { return this._s.has(c); } },
     _html: '', get innerHTML() { return this._html; }, set innerHTML(v) { this._html = String(v); },
     set textContent(v) { this._text = String(v); }, get textContent() { return this._text || ''; },
-    value: '', _attr: {}, setAttribute(k, v) { this._attr[k] = v; }, getAttribute(k) { return this._attr[k]; }, removeAttribute(k) { delete this._attr[k]; },
-    appendChild() {}, addEventListener() {}, removeEventListener() {},
+    value: '', _attr: {}, children: [], setAttribute(k, v) { this._attr[k] = v; }, getAttribute(k) { return this._attr[k]; }, removeAttribute(k) { delete this._attr[k]; },
+    appendChild(c) { this.children.push(c); }, addEventListener() {}, removeEventListener() {},
     querySelector: () => makeEl(), querySelectorAll: () => [],
     getContext: () => ({}), click() {}, focus() {}
   };
@@ -34,7 +36,7 @@ global.document = {
   querySelectorAll: () => [],
   createElement: () => makeEl(),
   addEventListener: (ev, fn) => { if (ev === 'DOMContentLoaded') global._domReady = fn; },
-  body: makeEl()
+  body: makeEl(), documentElement: makeEl()
 };
 
 // ---- charge les sources dans l'ordre du build ----
@@ -90,8 +92,28 @@ try { vm.runInContext("Storage.saveProfile({age:25,sex:'M',neck:38,waist:80,rest
 try { const r = vm.runInContext("JSON.stringify(Body.analyze(Storage.getProfile(), Storage.getLatestBody()))", ctx); const a = JSON.parse(r); if (!(a.bodyFat > 0 && a.leanMass > 0 && a.ffmi > 0)) throw new Error('valeurs manquantes: ' + r); console.log('✓ Body.analyze cohérent (MG ' + a.bodyFat + '%, FFMI ' + a.ffmi + ')'); } catch (e) { console.log('✗ Body.analyze:', e.message); fails++; }
 // Projections de capacités
 try { vm.runInContext("Coach.projectForce('bench-press',8); Coach.projectAthletic('vertical',8); Coach.projectBodyWeight(8);", ctx); console.log('✓ projections (force/athlé/poids)'); } catch (e) { console.log('✗ projections:', e.message); fails++; }
+// Tests athlétiques : multi-essais (meilleur + moyenne) et paramétrique (sprint par distance)
+try {
+  vm.runInContext("Storage.setAthleticPR('vertical',[48,52,50],{unit:'cm',better:'high'});", ctx);
+  const v = JSON.parse(vm.runInContext("JSON.stringify(Storage.getAthleticPRs()['vertical'])", ctx));
+  if (v.value !== 52) throw new Error('meilleur essai attendu 52, obtenu ' + v.value);
+  if (v.history[0].avg !== 50) throw new Error('moyenne attendue 50, obtenue ' + v.history[0].avg);
+  console.log('✓ test répétable : meilleur=52, moyenne=50');
+} catch (e) { console.log('✗ athlé multi-essais:', e.message); fails++; }
+try {
+  vm.runInContext("Storage.setAthleticPR('sprint@30',[4.2],{unit:'s',better:'low',param:30}); Storage.setAthleticPR('sprint@30',[4.0],{unit:'s',better:'low',param:30}); Storage.setAthleticPR('sprint@10',[1.8],{unit:'s',better:'low',param:10});", ctx);
+  const s30 = JSON.parse(vm.runInContext("JSON.stringify(Storage.getAthleticPRs()['sprint@30'])", ctx));
+  if (s30.allBest !== 4.0) throw new Error('meilleur sprint 30m attendu 4.0 (plus petit), obtenu ' + s30.allBest);
+  const byTest = JSON.parse(vm.runInContext("JSON.stringify(Storage.getAthleticByTest('sprint').map(p=>p.param))", ctx));
+  if (byTest.length !== 2) throw new Error('attendu 2 distances de sprint, obtenu ' + byTest.length);
+  console.log('✓ sprint paramétrique : meilleur 30m=4.0s, ' + byTest.length + ' distances suivies');
+} catch (e) { console.log('✗ sprint paramétrique:', e.message); fails++; }
+// L'UI Records + add/historique athlé ne doit pas throw avec la nouvelle API
+try { vm.runInContext("renderPRs(); showAddAthleticPR('sprint'); athAddAttempt?.(); showAthHistory('sprint@30');", ctx); console.log('✓ UI athlé (ajout paramétrique + historique)'); } catch (e) { console.log('✗ UI athlé:', e.message); fails++; }
 // Navigation retour (pile)
 try { vm.runInContext("nav('home'); nav('prs'); nav('library'); goBack(); if(curPage!=='prs')throw new Error('attendu prs, obtenu '+curPage); goBack(); if(curPage!=='home')throw new Error('attendu home, obtenu '+curPage);", ctx); console.log('✓ navigation retour (pile)'); } catch (e) { console.log('✗ goBack:', e.message); fails++; }
+// Thème : switch light/dark/system + application sur <html>
+try { vm.runInContext("Theme.set('light'); if(document.documentElement.getAttribute('data-theme')!=='light')throw new Error('light non appliqué'); Theme.set('dark'); if(document.documentElement.getAttribute('data-theme')!=='dark')throw new Error('dark non appliqué'); Theme.set('system'); if(!['light','dark'].includes(document.documentElement.getAttribute('data-theme')))throw new Error('system non résolu'); toggleTheme();", ctx); console.log('✓ thème light/dark/system'); } catch (e) { console.log('✗ thème:', e.message); fails++; }
 // Robustesse : weight bar avec target==start (ex-division par zéro)
 try { vm.runInContext("Storage.saveProfile({targetWeight:65}); Storage.logWeight(65); renderHome();", ctx); console.log('✓ weight bar no divide-by-zero'); } catch (e) { console.log('✗ weight bar:', e.message); fails++; }
 

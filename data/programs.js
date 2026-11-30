@@ -299,23 +299,33 @@ const ATHLETIC_QUALITIES = {
    TESTS ATHLÉTIQUES — mesurables, suivis dans le temps.
    better: 'high' = plus c'est grand mieux c'est ; 'low' = plus c'est petit mieux c'est.
    ------------------------------------------------------------------- */
+/* Champs :
+   - better : 'high' (plus grand = mieux) ou 'low' (plus petit = mieux)
+   - repeatable : true = test répété plusieurs fois dans une séance → on peut MOYENNER
+                  les essais du jour ; false = une seule mesure par séance → ÉVOLUTION seule.
+   - parametric : {key, label, options|range} = la distance/paramètre est au choix
+                  (ex. sprint : la distance mesurée), et chaque valeur de paramètre a son propre suivi. */
 const ATH_TESTS = {
-  vertical:     { label: "Détente verticale", unit: "cm", icon: "🦘", better: "high", how: "Reach debout vs reach en saut, ou tapis de saut." },
-  broad:        { label: "Saut en longueur sans élan", unit: "cm", icon: "➡️", better: "high", how: "Pieds joints, mesure du départ aux talons à la réception." },
-  standingReach:{ label: "Reach debout (bras levé)", unit: "cm", icon: "📏", better: "high", how: "Référence pour calculer la détente réelle." },
-  sprint10:     { label: "Sprint 10 m", unit: "s", icon: "🚀", better: "low", how: "Départ arrêté. Qualité clé du demi de mêlée." },
-  sprint20:     { label: "Sprint 20 m", unit: "s", icon: "⚡", better: "low", how: "Départ arrêté, chrono ou appli." },
-  sprint30:     { label: "Sprint 30 m", unit: "s", icon: "💨", better: "low", how: "Transition accélération → vitesse." },
-  sprint40:     { label: "Sprint 40 m", unit: "s", icon: "🏃", better: "low", how: "Test combine NFL (en yards à l'origine)." },
-  agility5105:  { label: "Agilité 5-10-5 (pro agility)", unit: "s", icon: "🔀", better: "low", how: "5 yd d'un côté, 10 de l'autre, 5 retour." },
-  ttest:        { label: "T-test", unit: "s", icon: "✝️", better: "low", how: "Avant + chassés + arrière, agilité multidirectionnelle." },
-  illinois:     { label: "Illinois agility", unit: "s", icon: "🌀", better: "low", how: "Parcours slalom + lignes droites (10×5 m)." },
-  cooper:       { label: "Test de Cooper (12 min)", unit: "m", icon: "🫁", better: "high", how: "Distance max en 12 min. Estime la VO2max." },
-  yoyo:         { label: "Yo-Yo / navette (paliers)", unit: "paliers", icon: "🔁", better: "high", how: "Capacité à répéter l'effort (sports co)." },
-  maxPullups:   { label: "Tractions max (une série)", unit: "reps", icon: "💪", better: "high", how: "Nombre max de tractions strictes d'affilée." },
-  plankHold:    { label: "Gainage (planche) max", unit: "s", icon: "🧱", better: "high", how: "Temps de maintien en planche, dos neutre." },
-  sitreach:     { label: "Souplesse (sit & reach)", unit: "cm", icon: "🧘", better: "high", how: "Flexion assis, distance mains-pieds (+ au-delà des orteils)." },
-  shoulderMob:  { label: "Mobilité épaules (dos)", unit: "cm", icon: "🙆", better: "low", how: "Écart entre les mains dans le dos (plus petit = mieux)." }
+  // Détente & explosivité (répétables : on garde le meilleur essai, et on peut moyenner la séance)
+  vertical:     { label: "Détente verticale", unit: "cm", icon: "🦘", better: "high", repeatable: true, how: "Reach debout vs reach en saut, ou tapis de saut. 3-5 essais, on garde le meilleur." },
+  broad:        { label: "Saut en longueur sans élan", unit: "cm", icon: "➡️", better: "high", repeatable: true, how: "Pieds joints, du départ aux talons. 3-5 essais." },
+  standingReach:{ label: "Reach debout (bras levé)", unit: "cm", icon: "📏", better: "high", repeatable: false, how: "Mesure de référence pour calculer la détente réelle." },
+  // Vitesse — UN seul test paramétrable par distance (fini les 4 tests séparés)
+  sprint:       { label: "Sprint", unit: "s", icon: "🚀", better: "low", repeatable: true,
+                  parametric: { key: "dist", label: "Distance", unit: "m", options: [10, 20, 30, 40, 60, 100] },
+                  how: "Départ arrêté. Choisis la distance mesurée ; chaque distance a son propre suivi. 2-3 essais → meilleur temps." },
+  // Agilité
+  agility5105:  { label: "Agilité 5-10-5 (pro agility)", unit: "s", icon: "🔀", better: "low", repeatable: true, how: "5 yd d'un côté, 10 de l'autre, 5 retour. 2-3 essais." },
+  ttest:        { label: "T-test", unit: "s", icon: "✝️", better: "low", repeatable: true, how: "Avant + chassés + arrière. 2-3 essais." },
+  illinois:     { label: "Illinois agility", unit: "s", icon: "🌀", better: "low", repeatable: true, how: "Slalom + lignes droites (10×5 m). 2-3 essais." },
+  // Endurance & capacité (one-shot : évolution seule)
+  cooper:       { label: "Test de Cooper (12 min)", unit: "m", icon: "🫁", better: "high", repeatable: false, how: "Distance max en 12 min. Estime la VO2max. Une fois par séance." },
+  yoyo:         { label: "Yo-Yo / navette (paliers)", unit: "paliers", icon: "🔁", better: "high", repeatable: false, how: "Capacité à répéter l'effort. Une fois." },
+  maxPullups:   { label: "Tractions max (une série)", unit: "reps", icon: "💪", better: "high", repeatable: false, how: "Max de tractions strictes d'affilée. Une fois à froid." },
+  plankHold:    { label: "Gainage (planche) max", unit: "s", icon: "🧱", better: "high", repeatable: false, how: "Temps de maintien, dos neutre. Une fois." },
+  // Souplesse (répétable après échauffement)
+  sitreach:     { label: "Souplesse (sit & reach)", unit: "cm", icon: "🧘", better: "high", repeatable: true, how: "Flexion assis, distance mains-pieds. 3 essais, meilleur." },
+  shoulderMob:  { label: "Mobilité épaules (dos)", unit: "cm", icon: "🙆", better: "low", repeatable: true, how: "Écart entre les mains dans le dos (plus petit = mieux)." }
 };
 
 if (typeof module !== 'undefined') module.exports = {

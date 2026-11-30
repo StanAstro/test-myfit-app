@@ -13,6 +13,18 @@
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
 <style>
 :root{
+  /* tokens non colorés (communs aux deux thèmes) */
+  --font-display:'Bebas Neue',sans-serif;--font:'DM Sans',sans-serif;
+  --r:10px;--r-lg:16px;--r-xl:22px;
+  --safe-top:env(safe-area-inset-top,0px);--safe-bottom:env(safe-area-inset-bottom,0px);
+  --nav-h:62px;
+  --shadow-card:none;
+  --nav-bg:rgba(8,8,10,0.88);
+  color-scheme:dark;
+}
+
+/* ===== THÈME SOMBRE (par défaut) ===== */
+:root,[data-theme="dark"]{
   --bg:#08080a;--surface:#101013;--surface2:#17171c;--surface3:#1f1f26;
   --border:rgba(255,255,255,0.06);--border2:rgba(255,255,255,0.11);--border3:rgba(255,255,255,0.18);
   --accent:#0fba82;--accent-dim:rgba(15,186,130,0.10);--accent-glow:rgba(15,186,130,0.20);
@@ -23,14 +35,33 @@
   --teal:#38d9c0;--teal-dim:rgba(56,217,192,0.10);
   --text:#eeeef2;--text2:#9b9bb2;--text3:#73738c;--text4:#2c2c3a;
   --focus:#4d9ef5;
-  --font-display:'Bebas Neue',sans-serif;--font:'DM Sans',sans-serif;
-  --r:10px;--r-lg:16px;--r-xl:22px;
-  --safe-top:env(safe-area-inset-top,0px);--safe-bottom:env(safe-area-inset-bottom,0px);
-  --nav-h:62px;
+  --grid:rgba(255,255,255,.055);
+  --nav-bg:rgba(8,8,10,0.88);
+  --shadow-card:none;
+  color-scheme:dark;
 }
+
+/* ===== THÈME CLAIR (chaud, doux, contrasté AA) ===== */
+[data-theme="light"]{
+  --bg:#f4f5f7;--surface:#ffffff;--surface2:#eef0f3;--surface3:#e3e6ea;
+  --border:rgba(15,20,30,0.08);--border2:rgba(15,20,30,0.14);--border3:rgba(15,20,30,0.22);
+  --accent:#08875f;--accent-dim:rgba(8,135,95,0.10);--accent-glow:rgba(8,135,95,0.18);
+  --gold:#c97e11;--gold-dim:rgba(201,126,17,0.12);--gold-glow:rgba(201,126,17,0.18);
+  --blue:#2f7fd8;--blue-dim:rgba(47,127,216,0.10);
+  --red:#d83a3a;--red-dim:rgba(216,58,58,0.10);
+  --purple:#6f5fd0;--purple-dim:rgba(111,95,208,0.10);
+  --teal:#149a86;--teal-dim:rgba(20,154,134,0.10);
+  --text:#15181d;--text2:#4a5160;--text3:#6b7382;--text4:#aab0bb;
+  --focus:#2f7fd8;
+  --grid:rgba(15,20,30,.07);
+  --nav-bg:rgba(255,255,255,0.9);
+  --shadow-card:0 1px 2px rgba(15,20,30,.04),0 2px 8px rgba(15,20,30,.04);
+  color-scheme:light;
+}
+
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 html{background:var(--bg);font-size:16px;height:100%}
-body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden;-webkit-font-smoothing:antialiased}
+body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden;-webkit-font-smoothing:antialiased;transition:background .25s ease,color .25s ease}
 ::-webkit-scrollbar{width:0}
 input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none}
 
@@ -47,7 +78,7 @@ input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none}
 #bottom-nav{
   position:fixed;bottom:0;left:50%;transform:translateX(-50%);
   width:100%;max-width:430px;height:calc(var(--nav-h) + var(--safe-bottom));
-  background:rgba(8,8,10,0.88);backdrop-filter:blur(28px) saturate(1.8);
+  background:var(--nav-bg);backdrop-filter:blur(28px) saturate(1.8);
   border-top:.5px solid var(--border2);
   display:grid;grid-template-columns:repeat(7,1fr);
   padding-bottom:var(--safe-bottom);z-index:100
@@ -60,10 +91,10 @@ input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none}
 .nav-label{font-size:9px;font-weight:500;letter-spacing:.3px}
 
 /* ===== CARDS ===== */
-.card{background:var(--surface);border:.5px solid var(--border);border-radius:var(--r-lg);padding:14px 16px;margin-bottom:10px;transition:border-color .15s}
+.card{background:var(--surface);border:.5px solid var(--border);border-radius:var(--r-lg);padding:14px 16px;margin-bottom:10px;transition:border-color .15s,background .25s;box-shadow:var(--shadow-card)}
 .card-sm{background:var(--surface);border:.5px solid var(--border);border-radius:var(--r);padding:10px 12px;margin-bottom:8px}
-.card-accent{background:linear-gradient(135deg,rgba(15,186,130,.09),rgba(15,186,130,.04));border-color:rgba(15,186,130,.25)}
-.card-gold{background:linear-gradient(135deg,rgba(240,160,48,.09),rgba(240,160,48,.04));border-color:rgba(240,160,48,.25)}
+.card-accent{background:var(--accent-dim);border-color:var(--accent-glow)}
+.card-gold{background:var(--gold-dim);border-color:var(--gold-glow)}
 .card-interactive{cursor:pointer}
 .card-interactive:active{transform:scale(.99);border-color:var(--border2)}
 
@@ -168,7 +199,7 @@ select.input{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w
 .pattern-chips{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
 .pattern-chip{padding:5px 12px;border-radius:99px;font-size:11px;font-weight:500;border:.5px solid var(--border2);background:var(--surface2);color:var(--text2);cursor:pointer;transition:all .15s}
 .pattern-chip.active{background:var(--accent-dim);color:var(--accent);border-color:rgba(15,186,130,.4);box-shadow:0 0 8px var(--accent-glow)}
-.rest-bar{background:rgba(8,8,10,.96);backdrop-filter:blur(20px);border:.5px solid var(--accent);border-radius:var(--r);padding:10px 14px;display:none;position:sticky;top:0;z-index:60;box-shadow:0 4px 20px rgba(15,186,130,.15)}
+.rest-bar{background:var(--nav-bg);backdrop-filter:blur(20px);border:.5px solid var(--accent);border-radius:var(--r);padding:10px 14px;display:none;position:sticky;top:0;z-index:60;box-shadow:0 4px 20px rgba(15,186,130,.15)}
 .rest-bar.visible{display:block}
 .rest-countdown{font-family:var(--font-display);font-size:30px;color:var(--accent);text-shadow:0 0 20px var(--accent-glow)}
 
@@ -304,6 +335,15 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
 .card-interactive::after{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;transition:background .14s}
 .card-interactive:active::after{background:rgba(255,255,255,.03)}
 .chip-done{background:var(--accent-dim);color:var(--accent);border:.5px solid rgba(15,186,130,.3);border-radius:99px;font-size:9px;font-weight:700;padding:2px 7px}
+
+
+/* ===== CONTRÔLE SEGMENTÉ (thème, filtres) ===== */
+.seg{display:flex;background:var(--surface2);border:.5px solid var(--border);border-radius:12px;padding:3px;gap:3px}
+.seg-btn{flex:1;padding:9px 6px;border:none;background:transparent;color:var(--text2);font-family:var(--font);font-size:12px;font-weight:600;border-radius:9px;cursor:pointer;transition:all .15s}
+.seg-btn.active{background:var(--surface);color:var(--text);box-shadow:var(--shadow-card)}
+[data-theme="dark"] .seg-btn.active{background:var(--surface3)}
+.seg-btn:active{transform:scale(.97)}
+.seg-btn:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
 
 /* rest bar fill reuse */
 .rest-bar-fill{height:100%;background:var(--accent);border-radius:4px}
@@ -2354,23 +2394,33 @@ const ATHLETIC_QUALITIES = {
    TESTS ATHLÉTIQUES — mesurables, suivis dans le temps.
    better: 'high' = plus c'est grand mieux c'est ; 'low' = plus c'est petit mieux c'est.
    ------------------------------------------------------------------- */
+/* Champs :
+   - better : 'high' (plus grand = mieux) ou 'low' (plus petit = mieux)
+   - repeatable : true = test répété plusieurs fois dans une séance → on peut MOYENNER
+                  les essais du jour ; false = une seule mesure par séance → ÉVOLUTION seule.
+   - parametric : {key, label, options|range} = la distance/paramètre est au choix
+                  (ex. sprint : la distance mesurée), et chaque valeur de paramètre a son propre suivi. */
 const ATH_TESTS = {
-  vertical:     { label: "Détente verticale", unit: "cm", icon: "🦘", better: "high", how: "Reach debout vs reach en saut, ou tapis de saut." },
-  broad:        { label: "Saut en longueur sans élan", unit: "cm", icon: "➡️", better: "high", how: "Pieds joints, mesure du départ aux talons à la réception." },
-  standingReach:{ label: "Reach debout (bras levé)", unit: "cm", icon: "📏", better: "high", how: "Référence pour calculer la détente réelle." },
-  sprint10:     { label: "Sprint 10 m", unit: "s", icon: "🚀", better: "low", how: "Départ arrêté. Qualité clé du demi de mêlée." },
-  sprint20:     { label: "Sprint 20 m", unit: "s", icon: "⚡", better: "low", how: "Départ arrêté, chrono ou appli." },
-  sprint30:     { label: "Sprint 30 m", unit: "s", icon: "💨", better: "low", how: "Transition accélération → vitesse." },
-  sprint40:     { label: "Sprint 40 m", unit: "s", icon: "🏃", better: "low", how: "Test combine NFL (en yards à l'origine)." },
-  agility5105:  { label: "Agilité 5-10-5 (pro agility)", unit: "s", icon: "🔀", better: "low", how: "5 yd d'un côté, 10 de l'autre, 5 retour." },
-  ttest:        { label: "T-test", unit: "s", icon: "✝️", better: "low", how: "Avant + chassés + arrière, agilité multidirectionnelle." },
-  illinois:     { label: "Illinois agility", unit: "s", icon: "🌀", better: "low", how: "Parcours slalom + lignes droites (10×5 m)." },
-  cooper:       { label: "Test de Cooper (12 min)", unit: "m", icon: "🫁", better: "high", how: "Distance max en 12 min. Estime la VO2max." },
-  yoyo:         { label: "Yo-Yo / navette (paliers)", unit: "paliers", icon: "🔁", better: "high", how: "Capacité à répéter l'effort (sports co)." },
-  maxPullups:   { label: "Tractions max (une série)", unit: "reps", icon: "💪", better: "high", how: "Nombre max de tractions strictes d'affilée." },
-  plankHold:    { label: "Gainage (planche) max", unit: "s", icon: "🧱", better: "high", how: "Temps de maintien en planche, dos neutre." },
-  sitreach:     { label: "Souplesse (sit & reach)", unit: "cm", icon: "🧘", better: "high", how: "Flexion assis, distance mains-pieds (+ au-delà des orteils)." },
-  shoulderMob:  { label: "Mobilité épaules (dos)", unit: "cm", icon: "🙆", better: "low", how: "Écart entre les mains dans le dos (plus petit = mieux)." }
+  // Détente & explosivité (répétables : on garde le meilleur essai, et on peut moyenner la séance)
+  vertical:     { label: "Détente verticale", unit: "cm", icon: "🦘", better: "high", repeatable: true, how: "Reach debout vs reach en saut, ou tapis de saut. 3-5 essais, on garde le meilleur." },
+  broad:        { label: "Saut en longueur sans élan", unit: "cm", icon: "➡️", better: "high", repeatable: true, how: "Pieds joints, du départ aux talons. 3-5 essais." },
+  standingReach:{ label: "Reach debout (bras levé)", unit: "cm", icon: "📏", better: "high", repeatable: false, how: "Mesure de référence pour calculer la détente réelle." },
+  // Vitesse — UN seul test paramétrable par distance (fini les 4 tests séparés)
+  sprint:       { label: "Sprint", unit: "s", icon: "🚀", better: "low", repeatable: true,
+                  parametric: { key: "dist", label: "Distance", unit: "m", options: [10, 20, 30, 40, 60, 100] },
+                  how: "Départ arrêté. Choisis la distance mesurée ; chaque distance a son propre suivi. 2-3 essais → meilleur temps." },
+  // Agilité
+  agility5105:  { label: "Agilité 5-10-5 (pro agility)", unit: "s", icon: "🔀", better: "low", repeatable: true, how: "5 yd d'un côté, 10 de l'autre, 5 retour. 2-3 essais." },
+  ttest:        { label: "T-test", unit: "s", icon: "✝️", better: "low", repeatable: true, how: "Avant + chassés + arrière. 2-3 essais." },
+  illinois:     { label: "Illinois agility", unit: "s", icon: "🌀", better: "low", repeatable: true, how: "Slalom + lignes droites (10×5 m). 2-3 essais." },
+  // Endurance & capacité (one-shot : évolution seule)
+  cooper:       { label: "Test de Cooper (12 min)", unit: "m", icon: "🫁", better: "high", repeatable: false, how: "Distance max en 12 min. Estime la VO2max. Une fois par séance." },
+  yoyo:         { label: "Yo-Yo / navette (paliers)", unit: "paliers", icon: "🔁", better: "high", repeatable: false, how: "Capacité à répéter l'effort. Une fois." },
+  maxPullups:   { label: "Tractions max (une série)", unit: "reps", icon: "💪", better: "high", repeatable: false, how: "Max de tractions strictes d'affilée. Une fois à froid." },
+  plankHold:    { label: "Gainage (planche) max", unit: "s", icon: "🧱", better: "high", repeatable: false, how: "Temps de maintien, dos neutre. Une fois." },
+  // Souplesse (répétable après échauffement)
+  sitreach:     { label: "Souplesse (sit & reach)", unit: "cm", icon: "🧘", better: "high", repeatable: true, how: "Flexion assis, distance mains-pieds. 3 essais, meilleur." },
+  shoulderMob:  { label: "Mobilité épaules (dos)", unit: "cm", icon: "🙆", better: "low", repeatable: true, how: "Écart entre les mains dans le dos (plus petit = mieux)." }
 };
 
 
@@ -2396,7 +2446,7 @@ const Storage = {
   get() {
     try {
       const r = localStorage.getItem(this.KEY);
-      if (r) { const parsed = JSON.parse(r); this._corrupt = false; return parsed; }
+      if (r) { const parsed = JSON.parse(r); this._corrupt = false; return this._migrateAthletics(parsed); }
       // migration depuis l'ancienne version si présente
       const legacy = localStorage.getItem(this.LEGACY_KEY);
       if (legacy) {
@@ -2456,6 +2506,25 @@ const Storage = {
 
   // Epley centralisé — une seule source de vérité
   epley(weight, reps) { return Math.round((weight || 0) * (1 + (reps || 1) / 30) * 10) / 10; },
+
+  // Migration douce des anciens tests athlétiques (sprint10/20/30/40 → sprint@N,
+  // et ajout de allBest/better aux entrées sans ces champs). Idempotente, non destructive.
+  _migrateAthletics(s) {
+    if (!s || !s.athleticPRs || s._athMigrated) return s;
+    const lowerSet = new Set(['sprint10', 'sprint20', 'sprint30', 'sprint40', 'agility5105', 'ttest', 'illinois', 'shoulderMob']);
+    const out = {};
+    for (const [k, pr] of Object.entries(s.athleticPRs)) {
+      let nk = k;
+      const m = k.match(/^sprint(\d+)$/);
+      if (m) nk = 'sprint@' + m[1];
+      const better = pr.better || (lowerSet.has(k) ? 'low' : 'high');
+      const hist = (pr.history || []).map(h => ({ date: h.date, value: h.value, avg: h.avg ?? h.value, attempts: h.attempts || [h.value] }));
+      const allBest = hist.length ? (better === 'low' ? Math.min(...hist.map(h => h.value)) : Math.max(...hist.map(h => h.value))) : pr.value;
+      out[nk] = { testId: nk, param: m ? +m[1] : (pr.param ?? null), unit: pr.unit, better, value: pr.value, allBest, date: pr.date, history: hist };
+    }
+    s.athleticPRs = out; s._athMigrated = true;
+    return s;
+  },
 
   defaults() {
     return {
@@ -2615,16 +2684,33 @@ const Storage = {
     return Object.entries(prs).filter(([k]) => k.startsWith(exId + '|')).map(([k, v]) => v);
   },
 
-  /* ----- PR QUALITÉS ATHLÉTIQUES ----- */
-  setAthleticPR(testId, value, unit) {
+  /* ----- QUALITÉS ATHLÉTIQUES -----
+     storeKey = testId, ou "testId@param" pour un test paramétrique (ex. "sprint@30").
+     attempts = tableau des essais du jour (1 ou plusieurs).
+     Pour un test répétable, on enregistre un point daté = meilleur essai du jour,
+     + on garde la moyenne de la séance. Sinon, un seul essai = évolution.
+     better : 'high'|'low' pour savoir dans quel sens est le "meilleur". */
+  setAthleticPR(storeKey, attempts, { unit, better = 'high', param = null } = {}) {
     const s = this.get();
-    const cur = s.athleticPRs[testId];
+    const vals = (Array.isArray(attempts) ? attempts : [attempts]).map(Number).filter(v => isFinite(v) && v > 0);
+    if (!vals.length) return { ok: false, error: 'Aucune valeur' };
+    const best = better === 'low' ? Math.min(...vals) : Math.max(...vals);
+    const avg = Math.round((vals.reduce((a, b) => a + b, 0) / vals.length) * 100) / 100;
+    const cur = s.athleticPRs[storeKey];
     const hist = cur ? cur.history : [];
-    hist.push({ date: new Date().toISOString(), value });
-    s.athleticPRs[testId] = { testId, value, unit, date: new Date().toISOString(), history: hist.slice(-100) };
-    this.save(s);
+    const now = new Date().toISOString();
+    hist.push({ date: now, value: best, avg, attempts: vals });
+    // meilleur de tous les temps (toutes séances)
+    const allBest = better === 'low' ? Math.min(...hist.map(h => h.value)) : Math.max(...hist.map(h => h.value));
+    s.athleticPRs[storeKey] = { testId: storeKey, param, unit, better, value: best, allBest, date: now, history: hist.slice(-100) };
+    return this.save(s);
   },
   getAthleticPRs() { return this.get().athleticPRs; },
+  // Agrège les clés paramétriques (sprint@10, sprint@20…) sous leur testId de base pour l'affichage
+  getAthleticByTest(testId) {
+    const prs = this.getAthleticPRs();
+    return Object.entries(prs).filter(([k]) => k === testId || k.startsWith(testId + '@')).map(([k, v]) => v);
+  },
 
   /* ----- EXERCISE HISTORY ----- */
   getExHistory(exId) {
@@ -3793,10 +3879,43 @@ let curEquip = ['salle'];       // matériel sélectionné pour la séance du jo
 let sheetExId = null, sheetMediaMode = 'anim';
 let charts = {};
 
+/* ===== THÈME (clair / sombre / système) ===== */
+const Theme = {
+  KEY: 'myfit_theme',                        // 'dark' | 'light' | 'system'
+  get() { try { return localStorage.getItem(this.KEY) || 'system'; } catch { return 'system'; } },
+  systemDark() { try { return window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? false : true; } catch { return true; } },
+  resolved() { const p = this.get(); return p === 'system' ? (this.systemDark() ? 'dark' : 'light') : p; },
+  apply() {
+    const t = this.resolved();
+    document.documentElement.setAttribute('data-theme', t);
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', t === 'light' ? '#f4f5f7' : '#08080a');
+    // reconstruit les graphiques pour qu'ils adoptent les nouvelles couleurs
+    if (typeof curPage !== 'undefined' && curPage === 'stats' && typeof renderStats === 'function') renderStats();
+  },
+  set(pref) { try { localStorage.setItem(this.KEY, pref); } catch {} this.apply(); },
+  cycle() { const order = ['system', 'light', 'dark']; const next = order[(order.indexOf(this.get()) + 1) % order.length]; this.set(next); return next; },
+  init() {
+    this.apply();
+    try { window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => { if (this.get() === 'system') this.apply(); }); } catch {}
+  },
+  label() { return { system: 'Système', light: 'Clair', dark: 'Sombre' }[this.get()]; },
+  icon() { return { system: '🌓', light: '☀️', dark: '🌙' }[this.get()]; }
+};
+function toggleTheme() {
+  Theme.cycle();
+  toast('Thème : ' + Theme.label(), 'info', 1400);
+  if (curPage === 'home') renderHome(); else if (curPage === 'profile') renderProfile();
+}
+// Lit une variable CSS de thème au runtime (pour Chart.js, etc.)
+function themeColor(name, fallback = '#888') {
+  try { const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim(); return v || fallback; } catch { return fallback; }
+}
+
 /* ===== UTILS ===== */
 function haptic(t = 'light') { if (navigator.vibrate) { const p = { light: [8], medium: [18], heavy: [28, 8, 28], success: [8, 40, 8] }; navigator.vibrate(p[t] || [8]); } }
 function toast(msg, type = 'success', dur = 2500) {
-  const c = { success: '#0fba82', error: '#f05050', info: '#4d9ef5', warn: '#f0a030' };
+  const c = { success: 'var(--accent)', error: 'var(--red)', info: 'var(--blue)', warn: 'var(--gold)' };
   let el = document.getElementById('_toast'); if (!el) { el = document.createElement('div'); el.id = '_toast'; el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite'); document.body.appendChild(el); }
   el.style.background = c[type] || c.success; el.style.color = '#fff'; el.textContent = msg;
   requestAnimationFrame(() => { el.style.opacity = '1'; el.style.transform = 'translateX(-50%) translateY(0)'; });
@@ -3888,12 +4007,17 @@ function renderHome() {
   const nutKcal = todayNut ? todayNut.meals.reduce((a, m) => a + m.items.reduce((b, i) => b + (i.kcal || 0) * ((i.qty || 100) / 100), 0), 0) : 0;
   const nutGoal = Storage.getNutritionGoals();
 
+  const hour = d.getHours();
+  const greet = hour < 12 ? 'Bonjour' : hour < 18 ? 'Bon aprèm' : 'Bonsoir';
   document.getElementById('page-home').innerHTML = `
   <div class="page-header fade-up">
     <div style="display:flex;justify-content:space-between;align-items:flex-start">
-      <div><div class="page-title">MYFIT</div>
+      <div><div class="page-sub" style="margin:0 0 2px">${greet} 👋</div><div class="page-title">MYFIT</div>
       <div class="page-sub">${esc(d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }))}</div></div>
-      ${s.profile.deezerPlaylistUrl ? `<button class="btn btn-gold btn-sm" onclick="openDeezer()" style="flex-shrink:0;margin-top:4px">▶ Deezer</button>` : ''}
+      <div style="display:flex;gap:6px;flex-shrink:0;margin-top:4px">
+        <button class="btn btn-outline btn-sm" aria-label="Changer de thème (actuel : ${esc(Theme.label())})" onclick="haptic();toggleTheme()">${Theme.icon()}</button>
+        ${s.profile.deezerPlaylistUrl ? `<button class="btn btn-gold btn-sm" onclick="openDeezer()">▶ Deezer</button>` : ''}
+      </div>
     </div>
   </div>
   <div class="px">
@@ -4398,19 +4522,40 @@ function renderPRs() {
     });
   }
 
-  // regroupe les tests par famille pour une UI plus lisible
+  // regroupe les tests par famille, dans un ordre logique
   const groups = {
     'Détente & explosivité': ['vertical', 'broad', 'standingReach'],
-    'Vitesse': ['sprint10', 'sprint20', 'sprint40', 'sprint30'],
+    'Vitesse': ['sprint'],
     'Agilité': ['agility5105', 'ttest', 'illinois'],
     'Endurance & capacité': ['cooper', 'yoyo', 'maxPullups', 'plankHold'],
     'Souplesse': ['sitreach', 'shoulderMob']
   };
+  const athRow = (id, pr, labelOverride) => {
+    const t = ATH_TESTS[id];
+    const label = labelOverride || (t ? t.label : id);
+    const unit = pr ? pr.unit : (t ? t.unit : '');
+    const val = pr ? (pr.allBest ?? pr.value) : null;
+    const nMeas = pr ? pr.history.length : 0;
+    return `<div class="card-sm card-interactive" ${a11y(label)} onclick="${pr ? `showAthHistory('${esc(pr.testId)}')` : `showAddAthleticPR('${id}')`}">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div><span style="font-size:16px" aria-hidden="true">${t ? t.icon : '📊'}</span> <span style="font-size:13px;font-weight:500">${esc(label)}</span>
+        ${nMeas ? `<div style="font-size:9px;color:var(--text3);margin-left:24px">${nMeas} mesure${nMeas > 1 ? 's' : ''} · meilleur</div>` : ''}</div>
+        <div style="text-align:right"><div style="font-family:var(--font-display);font-size:20px;color:${pr ? 'var(--accent)' : 'var(--text3)'}">${pr ? val + ' ' + unit : '＋'}</div></div>
+      </div></div>`;
+  };
   for (const [grp, ids] of Object.entries(groups)) {
     html += `<div class="section-label" style="margin-top:18px">${grp}</div>`;
-    html += ids.map(id => { const t = ATH_TESTS[id]; if (!t) return ''; const pr = athPRs[id]; return `<div class="card-sm card-interactive" ${a11y(t.label)} onclick="showAddAthleticPR('${id}','${esc(t.label)}','${t.unit}')">
-      <div style="display:flex;justify-content:space-between;align-items:center"><div><span style="font-size:16px" aria-hidden="true">${t.icon}</span> <span style="font-size:13px;font-weight:500">${esc(t.label)}</span></div>
-      <div style="font-family:var(--font-display);font-size:20px;color:${pr ? 'var(--accent)' : 'var(--text3)'}">${pr ? pr.value + ' ' + t.unit : '— ajouter'}</div></div></div>`; }).join('');
+    for (const id of ids) {
+      const t = ATH_TESTS[id]; if (!t) continue;
+      if (t.parametric) {
+        // affiche chaque distance déjà mesurée + un bouton "ajouter"
+        const measured = Storage.getAthleticByTest(id).sort((a, b) => (a.param || 0) - (b.param || 0));
+        measured.forEach(pr => html += athRow(id, pr, `${t.label} ${pr.param} ${t.parametric.unit}`));
+        html += `<div class="card-sm card-interactive" ${a11y('Ajouter un sprint')} onclick="showAddAthleticPR('${id}')"><div style="display:flex;justify-content:space-between;align-items:center"><div><span style="font-size:16px">${t.icon}</span> <span style="font-size:13px;font-weight:500">${esc(t.label)} — nouvelle distance</span></div><div style="font-size:20px;color:var(--text3)">＋</div></div></div>`;
+      } else {
+        html += athRow(id, athPRs[id]);
+      }
+    }
   }
   html += `</div>`;
   document.getElementById('page-prs').innerHTML = html;
@@ -4431,11 +4576,55 @@ function saveForcePR() {
   Storage.setForcePR(exId, eq, w, r); closeSheet('generic-sheet'); toast('Record enregistré 🏆'); renderPRs();
 }
 function showAddAthleticPR(id, label, unit) {
-  openSheet('generic-sheet', `<div class="sheet-handle"></div><div class="sheet-title">${esc(label)}</div>
-    <div class="input-label">Valeur (${esc(unit)})</div><input class="input" type="number" step="0.01" id="ath-v">
-    <button class="btn btn-primary btn-full" style="margin-top:12px" onclick="saveAthleticPR('${id}','${esc(unit)}')">Enregistrer</button>`);
+  const t = ATH_TESTS[id]; if (!t) return;
+  const param = t.parametric;
+  const paramHtml = param ? `<div class="input-label">${esc(param.label)} (${esc(param.unit)})</div>
+    <div class="pattern-chips" id="ath-param" role="group" aria-label="${esc(param.label)}">${param.options.map((o, i) => `<div class="pattern-chip ${i === 1 ? 'active' : ''}" ${a11y(o + ' ' + param.unit)} onclick="athPickParam(this,${o})">${o} ${esc(param.unit)}</div>`).join('')}</div>
+    <input type="hidden" id="ath-param-val" value="${param.options[1]}">` : '';
+  const attemptsHtml = t.repeatable
+    ? `<div class="input-label">Essais (${esc(t.unit)}) — ${t.better === 'low' ? 'le meilleur = le plus petit' : 'le meilleur = le plus grand'}</div>
+       <div id="ath-attempts"><input class="input input-sm" type="number" step="0.01" placeholder="Essai 1"></div>
+       <button class="btn btn-ghost btn-sm" style="margin-top:6px" onclick="athAddAttempt()">+ Ajouter un essai</button>
+       <div style="font-size:10px;color:var(--text3);margin-top:4px">Plusieurs essais le même jour → on garde ton meilleur et on note la moyenne de la séance.</div>`
+    : `<div class="input-label">Valeur (${esc(t.unit)})</div><input class="input" type="number" step="0.01" id="ath-v">
+       <div style="font-size:10px;color:var(--text3);margin-top:4px">Test réalisé une fois par séance → on suit l'évolution dans le temps.</div>`;
+  openSheet('generic-sheet', `<div class="sheet-handle"></div><div class="sheet-title">${esc(t.label)}</div>
+    <div class="sheet-sub">${esc(t.how)}</div>
+    ${paramHtml}
+    ${attemptsHtml}
+    <button class="btn btn-primary btn-full" style="margin-top:12px" onclick="saveAthleticPR('${id}')">Enregistrer</button>`);
 }
-function saveAthleticPR(id, unit) { const v = +document.getElementById('ath-v').value; if (!v) { toast('Renseigne une valeur', 'warn'); return; } Storage.setAthleticPR(id, v, unit); closeSheet('generic-sheet'); toast('Record enregistré 🏆'); renderPRs(); }
+function athPickParam(el, val) { document.querySelectorAll('#ath-param .pattern-chip').forEach(c => { c.classList.remove('active'); c.setAttribute('aria-pressed', 'false'); }); el.classList.add('active'); el.setAttribute('aria-pressed', 'true'); document.getElementById('ath-param-val').value = val; }
+function athAddAttempt() { const box = document.getElementById('ath-attempts'); const n = box.children.length + 1; const inp = document.createElement('input'); inp.className = 'input input-sm'; inp.type = 'number'; inp.step = '0.01'; inp.placeholder = 'Essai ' + n; inp.style.marginTop = '6px'; box.appendChild(inp); inp.focus(); }
+function saveAthleticPR(id) {
+  const t = ATH_TESTS[id]; if (!t) return;
+  let attempts;
+  if (t.repeatable) attempts = [...document.querySelectorAll('#ath-attempts input')].map(i => +i.value).filter(v => v > 0);
+  else { const v = +document.getElementById('ath-v').value; attempts = v > 0 ? [v] : []; }
+  if (!attempts.length) { toast('Renseigne au moins une valeur', 'warn'); return; }
+  let storeKey = id, param = null;
+  if (t.parametric) { param = +document.getElementById('ath-param-val').value; storeKey = id + '@' + param; }
+  const res = Storage.setAthleticPR(storeKey, attempts, { unit: t.unit, better: t.better, param });
+  if (res && res.ok === false) { toast('Échec : ' + res.error, 'error'); return; }
+  closeSheet('generic-sheet');
+  toast(attempts.length > 1 ? `Enregistré 🏆 (meilleur de ${attempts.length} essais)` : 'Enregistré 🏆');
+  renderPRs();
+}
+function showAthHistory(storeKey) {
+  const pr = Storage.getAthleticPRs()[storeKey]; if (!pr) return;
+  const baseId = storeKey.split('@')[0]; const t = ATH_TESTS[baseId] || {};
+  const title = t.parametric ? `${t.label} ${pr.param} ${t.parametric.unit}` : (t.label || storeKey);
+  const h = pr.history.slice();
+  openSheet('generic-sheet', `<div class="sheet-handle"></div><div class="sheet-title">${esc(title)}</div>
+    <div class="sheet-sub">Meilleur : <b style="color:var(--accent)">${pr.allBest} ${esc(pr.unit)}</b> · ${h.length} mesure(s)</div>
+    ${h.length >= 2 ? `<div class="chart-wrap chart-140"><canvas id="ath-hist-chart"></canvas></div>` : ''}
+    <div style="margin-top:10px">${h.slice().reverse().map(e => `<div class="card-sm" style="display:flex;justify-content:space-between;align-items:center"><span style="font-size:12px;color:var(--text2)">${fmtDate(e.date)}</span><span style="font-weight:600">${e.value} ${esc(pr.unit)}${e.attempts && e.attempts.length > 1 ? ` <span style="color:var(--text3);font-size:10px">(moy. ${e.avg}, ${e.attempts.length} essais)</span>` : ''}</span></div>`).join('')}</div>
+    <div style="display:flex;gap:6px;margin-top:10px"><button class="btn btn-primary" style="flex:1" onclick="showAddAthleticPR('${esc(baseId)}')">+ Nouvelle mesure</button><button class="btn btn-outline" onclick="closeSheet('generic-sheet')">Fermer</button></div>`);
+  if (h.length >= 2 && typeof lineChart === 'function') {
+    const pal = (typeof chartPalette === 'function') ? chartPalette() : { blue: '#4d9ef5', blueDim: 'rgba(77,158,245,.12)' };
+    lineChart('ath-hist-chart', h.map(e => fmtDate(e.date)), [{ label: title, data: h.map(e => e.value), borderColor: pal.blue, backgroundColor: pal.blueDim, fill: true }], { reverse: pr.better === 'low' });
+  }
+}
 function showPRHistory(exId, eq) {
   const pr = Storage.getForcePRs()[exId + '|' + eq]; if (!pr) return;
   openSheet('generic-sheet', `<div class="sheet-handle"></div><div class="sheet-title">${esc(EXERCISE_DB[exId]?.name || exId)}</div>
@@ -4452,7 +4641,7 @@ function renderAthletics() {
   athEx.forEach(id => { const q = (EXERCISE_DB[id].athleticQualities || [])[0]; if (quals[q]) quals[q].push(id); else (quals.puissance.push(id)); });
   const athPRs = Storage.getAthleticPRs();
   // mini-résumé des projections pour les qualités suivies
-  const projCards = Object.keys(athPRs).map(id => { const pr = Coach.projectAthletic(id, 8); if (!pr || pr.points < 3 || pr.r2 < 0.5) return ''; const lower = typeof ATH_TESTS !== 'undefined' && ATH_TESTS[id] && ATH_TESTS[id].better === 'low'; const improving = lower ? pr.perWeek < 0 : pr.perWeek > 0; if (!improving) return ''; return `<div class="card-sm" style="display:flex;justify-content:space-between;align-items:center"><span style="font-size:12px">${esc((ATH_TESTS[id] || {}).label || id)}</span><span style="font-size:12px;color:var(--accent)">🎯 ${pr.projected} ${esc(pr.unit)} <span style="color:var(--text3)">+8 sem.</span></span></div>`; }).filter(Boolean).join('');
+  const projCards = Object.keys(athPRs).map(id => { const pr = Coach.projectAthletic(id, 8); if (!pr || pr.points < 3 || pr.r2 < 0.5) return ''; const meta = athMeta(id); const improving = meta.lower ? pr.perWeek < 0 : pr.perWeek > 0; if (!improving) return ''; return `<div class="card-sm" style="display:flex;justify-content:space-between;align-items:center"><span style="font-size:12px">${esc(meta.label)}</span><span style="font-size:12px;color:var(--accent)">🎯 ${pr.projected} ${esc(pr.unit)} <span style="color:var(--text3)">+8 sem.</span></span></div>`; }).filter(Boolean).join('');
   let html = pageHeader('ATHLÉTISME', 'Vitesse · détente · agilité — mentalité basket/NFL', { back: true, fallback: 'train' }) + `
   <div class="px">
   <div class="ai-insight fade-up"><div class="ai-insight-header"><div class="ai-pulse"></div><span class="ai-title">⚡ Devenir explosif</span></div>
@@ -4670,9 +4859,10 @@ function renderStatsBody(body, s) {
     ⚠️ La <b>densité osseuse</b> ne peut pas être estimée par une app : elle nécessite un examen DEXA. Ne t'y fie pas pour un diagnostic — consulte un professionnel.</div>`;
   body.innerHTML = html;
   if (bl.length >= 2) {
+    const pal = chartPalette();
     lineChart('chart-body', bl.map(b => fmtDate(b.date)), [
-      { label: 'Masse grasse %', data: bl.map(b => b.bodyFat ?? null), borderColor: '#f0a030', backgroundColor: 'rgba(240,160,48,.1)', fill: false },
-      { label: 'Poids (kg)', data: bl.map(b => b.weight ?? null), borderColor: '#0fba82', backgroundColor: 'rgba(15,186,130,.1)', fill: false }
+      { label: 'Masse grasse %', data: bl.map(b => b.bodyFat ?? null), borderColor: pal.gold, backgroundColor: pal.goldDim, fill: false },
+      { label: 'Poids (kg)', data: bl.map(b => b.weight ?? null), borderColor: pal.accent, backgroundColor: pal.accentDim, fill: false }
     ]);
   }
 }
@@ -4712,23 +4902,26 @@ function saveBodyEntry() {
   if (res && res.ok === false) { toast('Échec enregistrement : ' + res.error, 'error'); return; }
   closeSheet('generic-sheet'); toast('Mesures enregistrées ✓'); renderStats();
 }
-/* Helper générique de graphique ligne (réutilisé partout) */
+/* Helper générique de graphique ligne (réutilisé partout, couleurs selon le thème) */
 function lineChart(canvasId, labels, datasets, opts = {}) {
   const c = document.getElementById(canvasId); if (!c || !window.Chart) return;
   if (charts[canvasId]) { charts[canvasId].destroy(); }
+  const txt = themeColor('--text3', '#73738c'), txt2 = themeColor('--text2', '#9b9bb2'), grid = themeColor('--grid', 'rgba(255,255,255,.05)');
   charts[canvasId] = new Chart(c, {
     type: 'line',
     data: { labels, datasets: datasets.map(d => ({ tension: .3, pointRadius: 2, borderWidth: 2, fill: d.fill ?? false, ...d })) },
     options: {
-      plugins: { legend: { display: datasets.length > 1, labels: { color: '#9b9bb2', boxWidth: 10, font: { size: 10 } } } },
+      plugins: { legend: { display: datasets.length > 1, labels: { color: txt2, boxWidth: 10, font: { size: 10 } } } },
       scales: {
-        x: { ticks: { color: '#73738c', maxTicksLimit: 6, font: { size: 9 } }, grid: { display: false } },
-        y: { ticks: { color: '#73738c', font: { size: 9 } }, grid: { color: 'rgba(255,255,255,.04)' }, reverse: !!opts.reverse }
+        x: { ticks: { color: txt, maxTicksLimit: 6, font: { size: 9 } }, grid: { display: false } },
+        y: { ticks: { color: txt, font: { size: 9 } }, grid: { color: grid }, reverse: !!opts.reverse }
       },
       maintainAspectRatio: false, animation: { duration: 500 }
     }
   });
 }
+// Couleurs d'accent/or/bleu selon le thème, pour les datasets
+function chartPalette() { return { accent: themeColor('--accent', '#0fba82'), accentDim: themeColor('--accent-dim', 'rgba(15,186,130,.12)'), gold: themeColor('--gold', '#f0a030'), goldDim: themeColor('--gold-dim', 'rgba(240,160,48,.12)'), blue: themeColor('--blue', '#4d9ef5'), blueDim: themeColor('--blue-dim', 'rgba(77,158,245,.12)'), grid: themeColor('--grid', 'rgba(255,255,255,.05)'), txt: themeColor('--text3', '#73738c'), txt2: themeColor('--text2', '#9b9bb2') }; }
 
 function renderStatsOverview(body, s) {
   const wk = Coach.weekAnalysis(s.sessionLogs.slice(0, 7));
@@ -4743,11 +4936,12 @@ function renderStatsOverview(body, s) {
   <div class="ai-insight fade-up"><div class="ai-insight-header"><div class="ai-pulse"></div><span class="ai-title">🧠 Analyse semaine</span></div><div class="ai-text">RPE moyen : <b>${wk.avgRpe}</b><br>${esc(wk.recommendation)}</div></div>
   <div class="card fade-up"><div class="input-label">Poids corporel</div><div class="chart-wrap chart-160"><canvas id="chart-weight"></canvas></div></div>
   ${wkKeys.length >= 2 ? `<div class="card fade-up"><div class="input-label">Charge d'entraînement par semaine (tonnes)</div><div class="chart-wrap chart-140"><canvas id="chart-tonnage"></canvas></div></div>` : ''}`;
+  const pal = chartPalette();
   const data = s.weightLog.slice(-30);
-  lineChart('chart-weight', data.map(w => fmtDate(w.date)), [{ label: 'Poids', data: data.map(w => w.weight), borderColor: '#0fba82', backgroundColor: 'rgba(15,186,130,.12)', fill: true }]);
+  lineChart('chart-weight', data.map(w => fmtDate(w.date)), [{ label: 'Poids', data: data.map(w => w.weight), borderColor: pal.accent, backgroundColor: pal.accentDim, fill: true }]);
   if (wkKeys.length >= 2) {
     const c = document.getElementById('chart-tonnage');
-    if (c && window.Chart) { if (charts['chart-tonnage']) charts['chart-tonnage'].destroy(); charts['chart-tonnage'] = new Chart(c, { type: 'bar', data: { labels: wkKeys.map(k => 'S' + k.slice(-2)), datasets: [{ data: wkKeys.map(k => +(weeks[k] / 1000).toFixed(1)), backgroundColor: 'rgba(77,158,245,.5)', borderColor: '#4d9ef5', borderWidth: 1, borderRadius: 4 }] }, options: { plugins: { legend: { display: false } }, scales: { x: { ticks: { color: '#73738c', font: { size: 9 } }, grid: { display: false } }, y: { ticks: { color: '#73738c', font: { size: 9 } }, grid: { color: 'rgba(255,255,255,.04)' } } }, maintainAspectRatio: false } }); }
+    if (c && window.Chart) { if (charts['chart-tonnage']) charts['chart-tonnage'].destroy(); charts['chart-tonnage'] = new Chart(c, { type: 'bar', data: { labels: wkKeys.map(k => 'S' + k.slice(-2)), datasets: [{ data: wkKeys.map(k => +(weeks[k] / 1000).toFixed(1)), backgroundColor: pal.blueDim, borderColor: pal.blue, borderWidth: 1, borderRadius: 4 }] }, options: { plugins: { legend: { display: false } }, scales: { x: { ticks: { color: pal.txt, font: { size: 9 } }, grid: { display: false } }, y: { ticks: { color: pal.txt, font: { size: 9 } }, grid: { color: pal.grid } } }, maintainAspectRatio: false } }); }
   }
 }
 function renderStatsExercises(body, s) {
@@ -4773,7 +4967,7 @@ function renderStatsExercises(body, s) {
   ids.forEach((id, i) => {
     const list = Storage.getForcePRsForExercise(id);
     const allHist = list.flatMap(pr => pr.history).sort((a, b) => new Date(a.date) - new Date(b.date));
-    if (allHist.length >= 2) lineChart('chart-ex-' + i, allHist.map(h => fmtDate(h.date)), [{ label: '1RM', data: allHist.map(h => h.est1rm), borderColor: '#0fba82', backgroundColor: 'rgba(15,186,130,.12)', fill: true }]);
+    if (allHist.length >= 2) { const pal = chartPalette(); lineChart('chart-ex-' + i, allHist.map(h => fmtDate(h.date)), [{ label: '1RM', data: allHist.map(h => h.est1rm), borderColor: pal.accent, backgroundColor: pal.accentDim, fill: true }]); }
   });
 }
 function renderStatsMuscles(body, s) {
@@ -4784,32 +4978,40 @@ function renderStatsMuscles(body, s) {
   const max = entries[0][1] || 1;
   body.innerHTML = `<div class="card fade-up"><div class="input-label">Répartition du volume par muscle</div><div class="chart-wrap" style="height:${Math.max(160, entries.length * 26)}px;margin-top:8px"><canvas id="chart-muscles"></canvas></div></div>`
     + entries.map(([m, v]) => `<div class="card-sm fade-up"><div class="prog-header"><span class="prog-label">${esc(m)}</span><span class="prog-val">${(v / 1000).toFixed(1)}t</span></div><div class="prog-bg"><div class="prog-fill" style="width:${v / max * 100}%"></div></div></div>`).join('');
-  const c = document.getElementById('chart-muscles');
-  if (c && window.Chart) { if (charts['chart-muscles']) charts['chart-muscles'].destroy(); charts['chart-muscles'] = new Chart(c, { type: 'bar', data: { labels: entries.map(e => e[0]), datasets: [{ data: entries.map(e => +(e[1] / 1000).toFixed(1)), backgroundColor: 'rgba(15,186,130,.5)', borderColor: '#0fba82', borderWidth: 1, borderRadius: 4 }] }, options: { indexAxis: 'y', plugins: { legend: { display: false } }, scales: { x: { ticks: { color: '#73738c', font: { size: 9 } }, grid: { color: 'rgba(255,255,255,.04)' } }, y: { ticks: { color: '#9b9bb2', font: { size: 9 } }, grid: { display: false } } }, maintainAspectRatio: false } }); }
+  const c = document.getElementById('chart-muscles'); const pal = chartPalette();
+  if (c && window.Chart) { if (charts['chart-muscles']) charts['chart-muscles'].destroy(); charts['chart-muscles'] = new Chart(c, { type: 'bar', data: { labels: entries.map(e => e[0]), datasets: [{ data: entries.map(e => +(e[1] / 1000).toFixed(1)), backgroundColor: pal.accentDim, borderColor: pal.accent, borderWidth: 1, borderRadius: 4 }] }, options: { indexAxis: 'y', plugins: { legend: { display: false } }, scales: { x: { ticks: { color: pal.txt, font: { size: 9 } }, grid: { color: pal.grid } }, y: { ticks: { color: pal.txt2, font: { size: 9 } }, grid: { display: false } } }, maintainAspectRatio: false } }); }
 }
 const ATH_LABELS = Object.fromEntries(Object.entries(ATH_TESTS).map(([k, v]) => [k, v.label]));
 const ATH_LOWER_BETTER = new Set(Object.entries(ATH_TESTS).filter(([k, v]) => v.better === 'low').map(([k]) => k));
+// Résout un store-key éventuellement paramétrique (ex. "sprint@30") en libellé + sens
+function athMeta(storeKey) {
+  const [base, param] = storeKey.split('@');
+  const t = ATH_TESTS[base] || {};
+  const label = (t.parametric && param) ? `${t.label} ${param} ${t.parametric.unit}` : (t.label || storeKey);
+  return { base, param, label, lower: t.better === 'low' };
+}
 function renderStatsAthletics(body, s) {
   const ath = Storage.getAthleticPRs();
   const entries = Object.entries(ath);
   body.innerHTML = `<div class="ai-insight fade-up"><div class="ai-insight-header"><div class="ai-pulse"></div><span class="ai-title">⚡ Profil athlétique</span></div><div class="ai-text">Suis l'évolution de ta vitesse, ta détente et ton agilité. Pour les sprints et l'agilité, plus la courbe descend, mieux c'est.</div></div>
   ${entries.length ? entries.map(([id, pr], i) => {
+    const meta = athMeta(id);
     const h = (pr.history || []);
     const prev = h.length >= 2 ? h[h.length - 2].value : null;
     const trend = prev != null ? (pr.value - prev) : null;
-    const better = trend != null ? (ATH_LOWER_BETTER.has(id) ? trend < 0 : trend > 0) : null;
+    const better = trend != null ? (meta.lower ? trend < 0 : trend > 0) : null;
     const proj = Coach.projectAthletic(id, 8);
-    const improving = proj && proj.points >= 3 && proj.r2 >= 0.5 && (ATH_LOWER_BETTER.has(id) ? proj.perWeek < 0 : proj.perWeek > 0);
+    const improving = proj && proj.points >= 3 && proj.r2 >= 0.5 && (meta.lower ? proj.perWeek < 0 : proj.perWeek > 0);
     const projHtml = improving ? `<div style="font-size:10px;color:var(--accent);margin-top:6px">🎯 Projeté à +8 sem. : <b>${proj.projected} ${esc(pr.unit)}</b> (fiabilité ${Math.round(proj.r2 * 100)}%)</div>` : '';
     return `<div class="card fade-up" style="animation-delay:${.03 * i}s"><div style="display:flex;justify-content:space-between;align-items:center">
-      <div><div style="font-size:13px;font-weight:600">${esc(ATH_LABELS[id] || id)}</div><div style="font-size:10px;color:var(--text3)">${h.length} mesure(s)${trend != null ? ' · <span style="color:' + (better ? 'var(--accent)' : 'var(--gold)') + '">' + (trend > 0 ? '+' : '') + Math.round(trend * 100) / 100 + esc(pr.unit) + '</span>' : ''}</div></div>
+      <div><div style="font-size:13px;font-weight:600">${esc(meta.label)}</div><div style="font-size:10px;color:var(--text3)">meilleur ${pr.allBest ?? pr.value} · ${h.length} mesure(s)${trend != null ? ' · dernier <span style="color:' + (better ? 'var(--accent)' : 'var(--gold)') + '">' + (trend > 0 ? '+' : '') + Math.round(trend * 100) / 100 + esc(pr.unit) + '</span>' : ''}</div></div>
       <div style="font-family:var(--font-display);font-size:20px;color:var(--accent)">${pr.value} ${esc(pr.unit)}</div></div>
       ${h.length >= 2 ? `<div class="chart-wrap" style="height:90px;margin-top:8px"><canvas id="chart-ath-${i}"></canvas></div>` : ''}${projHtml}</div>`;
   }).join('') : `<div class="empty-state"><span class="emoji">⚡</span><p>Aucun test enregistré. Va dans Records → Qualités athlétiques.</p></div>`}
   <button class="btn btn-primary btn-full fade-up" style="margin-top:10px" onclick="nav('prs')">+ Enregistrer un test</button>`;
   entries.forEach(([id, pr], i) => {
     const h = pr.history || [];
-    if (h.length >= 2) lineChart('chart-ath-' + i, h.map(x => fmtDate(x.date)), [{ label: ATH_LABELS[id] || id, data: h.map(x => x.value), borderColor: '#4d9ef5', backgroundColor: 'rgba(77,158,245,.12)', fill: true }], { reverse: ATH_LOWER_BETTER.has(id) });
+    if (h.length >= 2) { const pal = chartPalette(); lineChart('chart-ath-' + i, h.map(x => fmtDate(x.date)), [{ label: athMeta(id).label, data: h.map(x => x.value), borderColor: pal.blue, backgroundColor: pal.blueDim, fill: true }], { reverse: athMeta(id).lower }); }
   });
 }
 
@@ -4860,6 +5062,11 @@ function renderProfile() {
     ${toggleRow('Osgood-Schlatter (genoux)', 'osgood', p.health?.osgood)}
     ${toggleRow('Douleurs cou/nuque', 'neckPain', p.health?.neckPain)}
     ${toggleRow('Travail postural', 'posture', p.health?.posture)}</div>
+
+  <div class="card fade-up"><div class="input-label">Apparence</div>
+    <div class="seg" role="group" aria-label="Thème de l'application">
+      ${['system', 'light', 'dark'].map(t => `<button class="seg-btn ${Theme.get() === t ? 'active' : ''}" aria-pressed="${Theme.get() === t}" onclick="Theme.set('${t}');renderProfile()">${{ system: '🌓 Système', light: '☀️ Clair', dark: '🌙 Sombre' }[t]}</button>`).join('')}
+    </div></div>
 
   <div class="card fade-up"><div class="input-label">Réglages</div>
     ${toggleRowSetting('Démarrer le repos auto', 'restAutoStart', set.restAutoStart)}
@@ -4997,6 +5204,7 @@ function renderPlateMath() {
 
 /* ===== INIT ===== */
 function initApp() {
+  Theme.init();
   Storage.get();
   if (Storage._corrupt) {
     const snaps = Storage.listSnapshots();

@@ -17,7 +17,7 @@ const Storage = {
   get() {
     try {
       const r = localStorage.getItem(this.KEY);
-      if (r) { const parsed = JSON.parse(r); this._corrupt = false; return parsed; }
+      if (r) { const parsed = JSON.parse(r); this._corrupt = false; return this._migrateAthletics(parsed); }
       // migration depuis l'ancienne version si présente
       const legacy = localStorage.getItem(this.LEGACY_KEY);
       if (legacy) {
@@ -77,6 +77,25 @@ const Storage = {
 
   // Epley centralisé — une seule source de vérité
   epley(weight, reps) { return Math.round((weight || 0) * (1 + (reps || 1) / 30) * 10) / 10; },
+
+  // Migration douce des anciens tests athlétiques (sprint10/20/30/40 → sprint@N,
+  // et ajout de allBest/better aux entrées sans ces champs). Idempotente, non destructive.
+  _migrateAthletics(s) {
+    if (!s || !s.athleticPRs || s._athMigrated) return s;
+    const lowerSet = new Set(['sprint10', 'sprint20', 'sprint30', 'sprint40', 'agility5105', 'ttest', 'illinois', 'shoulderMob']);
+    const out = {};
+    for (const [k, pr] of Object.entries(s.athleticPRs)) {
+      let nk = k;
+      const m = k.match(/^sprint(\d+)$/);
+      if (m) nk = 'sprint@' + m[1];
+      const better = pr.better || (lowerSet.has(k) ? 'low' : 'high');
+      const hist = (pr.history || []).map(h => ({ date: h.date, value: h.value, avg: h.avg ?? h.value, attempts: h.attempts || [h.value] }));
+      const allBest = hist.length ? (better === 'low' ? Math.min(...hist.map(h => h.value)) : Math.max(...hist.map(h => h.value))) : pr.value;
+      out[nk] = { testId: nk, param: m ? +m[1] : (pr.param ?? null), unit: pr.unit, better, value: pr.value, allBest, date: pr.date, history: hist };
+    }
+    s.athleticPRs = out; s._athMigrated = true;
+    return s;
+  },
 
   defaults() {
     return {
@@ -236,16 +255,33 @@ const Storage = {
     return Object.entries(prs).filter(([k]) => k.startsWith(exId + '|')).map(([k, v]) => v);
   },
 
-  /* ----- PR QUALITÉS ATHLÉTIQUES ----- */
-  setAthleticPR(testId, value, unit) {
+  /* ----- QUALITÉS ATHLÉTIQUES -----
+     storeKey = testId, ou "testId@param" pour un test paramétrique (ex. "sprint@30").
+     attempts = tableau des essais du jour (1 ou plusieurs).
+     Pour un test répétable, on enregistre un point daté = meilleur essai du jour,
+     + on garde la moyenne de la séance. Sinon, un seul essai = évolution.
+     better : 'high'|'low' pour savoir dans quel sens est le "meilleur". */
+  setAthleticPR(storeKey, attempts, { unit, better = 'high', param = null } = {}) {
     const s = this.get();
-    const cur = s.athleticPRs[testId];
+    const vals = (Array.isArray(attempts) ? attempts : [attempts]).map(Number).filter(v => isFinite(v) && v > 0);
+    if (!vals.length) return { ok: false, error: 'Aucune valeur' };
+    const best = better === 'low' ? Math.min(...vals) : Math.max(...vals);
+    const avg = Math.round((vals.reduce((a, b) => a + b, 0) / vals.length) * 100) / 100;
+    const cur = s.athleticPRs[storeKey];
     const hist = cur ? cur.history : [];
-    hist.push({ date: new Date().toISOString(), value });
-    s.athleticPRs[testId] = { testId, value, unit, date: new Date().toISOString(), history: hist.slice(-100) };
-    this.save(s);
+    const now = new Date().toISOString();
+    hist.push({ date: now, value: best, avg, attempts: vals });
+    // meilleur de tous les temps (toutes séances)
+    const allBest = better === 'low' ? Math.min(...hist.map(h => h.value)) : Math.max(...hist.map(h => h.value));
+    s.athleticPRs[storeKey] = { testId: storeKey, param, unit, better, value: best, allBest, date: now, history: hist.slice(-100) };
+    return this.save(s);
   },
   getAthleticPRs() { return this.get().athleticPRs; },
+  // Agrège les clés paramétriques (sprint@10, sprint@20…) sous leur testId de base pour l'affichage
+  getAthleticByTest(testId) {
+    const prs = this.getAthleticPRs();
+    return Object.entries(prs).filter(([k]) => k === testId || k.startsWith(testId + '@')).map(([k, v]) => v);
+  },
 
   /* ----- EXERCISE HISTORY ----- */
   getExHistory(exId) {

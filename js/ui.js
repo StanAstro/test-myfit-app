@@ -10,10 +10,43 @@ let curEquip = ['salle'];       // matériel sélectionné pour la séance du jo
 let sheetExId = null, sheetMediaMode = 'anim';
 let charts = {};
 
+/* ===== THÈME (clair / sombre / système) ===== */
+const Theme = {
+  KEY: 'myfit_theme',                        // 'dark' | 'light' | 'system'
+  get() { try { return localStorage.getItem(this.KEY) || 'system'; } catch { return 'system'; } },
+  systemDark() { try { return window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? false : true; } catch { return true; } },
+  resolved() { const p = this.get(); return p === 'system' ? (this.systemDark() ? 'dark' : 'light') : p; },
+  apply() {
+    const t = this.resolved();
+    document.documentElement.setAttribute('data-theme', t);
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', t === 'light' ? '#f4f5f7' : '#08080a');
+    // reconstruit les graphiques pour qu'ils adoptent les nouvelles couleurs
+    if (typeof curPage !== 'undefined' && curPage === 'stats' && typeof renderStats === 'function') renderStats();
+  },
+  set(pref) { try { localStorage.setItem(this.KEY, pref); } catch {} this.apply(); },
+  cycle() { const order = ['system', 'light', 'dark']; const next = order[(order.indexOf(this.get()) + 1) % order.length]; this.set(next); return next; },
+  init() {
+    this.apply();
+    try { window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => { if (this.get() === 'system') this.apply(); }); } catch {}
+  },
+  label() { return { system: 'Système', light: 'Clair', dark: 'Sombre' }[this.get()]; },
+  icon() { return { system: '🌓', light: '☀️', dark: '🌙' }[this.get()]; }
+};
+function toggleTheme() {
+  Theme.cycle();
+  toast('Thème : ' + Theme.label(), 'info', 1400);
+  if (curPage === 'home') renderHome(); else if (curPage === 'profile') renderProfile();
+}
+// Lit une variable CSS de thème au runtime (pour Chart.js, etc.)
+function themeColor(name, fallback = '#888') {
+  try { const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim(); return v || fallback; } catch { return fallback; }
+}
+
 /* ===== UTILS ===== */
 function haptic(t = 'light') { if (navigator.vibrate) { const p = { light: [8], medium: [18], heavy: [28, 8, 28], success: [8, 40, 8] }; navigator.vibrate(p[t] || [8]); } }
 function toast(msg, type = 'success', dur = 2500) {
-  const c = { success: '#0fba82', error: '#f05050', info: '#4d9ef5', warn: '#f0a030' };
+  const c = { success: 'var(--accent)', error: 'var(--red)', info: 'var(--blue)', warn: 'var(--gold)' };
   let el = document.getElementById('_toast'); if (!el) { el = document.createElement('div'); el.id = '_toast'; el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite'); document.body.appendChild(el); }
   el.style.background = c[type] || c.success; el.style.color = '#fff'; el.textContent = msg;
   requestAnimationFrame(() => { el.style.opacity = '1'; el.style.transform = 'translateX(-50%) translateY(0)'; });
@@ -105,12 +138,17 @@ function renderHome() {
   const nutKcal = todayNut ? todayNut.meals.reduce((a, m) => a + m.items.reduce((b, i) => b + (i.kcal || 0) * ((i.qty || 100) / 100), 0), 0) : 0;
   const nutGoal = Storage.getNutritionGoals();
 
+  const hour = d.getHours();
+  const greet = hour < 12 ? 'Bonjour' : hour < 18 ? 'Bon aprèm' : 'Bonsoir';
   document.getElementById('page-home').innerHTML = `
   <div class="page-header fade-up">
     <div style="display:flex;justify-content:space-between;align-items:flex-start">
-      <div><div class="page-title">MYFIT</div>
+      <div><div class="page-sub" style="margin:0 0 2px">${greet} 👋</div><div class="page-title">MYFIT</div>
       <div class="page-sub">${esc(d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }))}</div></div>
-      ${s.profile.deezerPlaylistUrl ? `<button class="btn btn-gold btn-sm" onclick="openDeezer()" style="flex-shrink:0;margin-top:4px">▶ Deezer</button>` : ''}
+      <div style="display:flex;gap:6px;flex-shrink:0;margin-top:4px">
+        <button class="btn btn-outline btn-sm" aria-label="Changer de thème (actuel : ${esc(Theme.label())})" onclick="haptic();toggleTheme()">${Theme.icon()}</button>
+        ${s.profile.deezerPlaylistUrl ? `<button class="btn btn-gold btn-sm" onclick="openDeezer()">▶ Deezer</button>` : ''}
+      </div>
     </div>
   </div>
   <div class="px">

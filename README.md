@@ -6,6 +6,19 @@
 
 ---
 
+## Nouveautés v7 (thème clair/sombre, UX, refonte des tests athlé)
+
+- **Thème clair / sombre / système** : switch dans le profil et bouton rapide sur l'accueil. Respecte le réglage du téléphone par défaut, mémorise ton choix. Toutes les couleurs (y compris les graphiques et les toasts) suivent le thème ; contrastes vérifiés WCAG AA.
+- **Interface plus accueillante** : salutation selon l'heure, cartes plus douces (ombres légères en clair), contrôle segmenté élégant, et un **bouton Retour cohérent sur chaque écran** pour ne jamais se sentir bloqué.
+- **Tests athlétiques repensés** (suite à retour utilisateur) :
+  - **Sprint unique et paramétrable** : tu choisis la distance mesurée (10/20/30/40/60/100 m) au lieu de tests figés ; chaque distance a son propre suivi, bien ordonnée.
+  - **Plusieurs essais par séance** pour les tests répétables (détente, sprint, agilité, souplesse) : l'app garde ton **meilleur** essai et note la **moyenne** de la séance.
+  - **Évolution vs moyenne** : les tests « one-shot » (Cooper, tractions max, gainage…) ne sont pas moyennés, on suit seulement l'évolution ; les tests répétables affichent meilleur + moyenne.
+  - **Historique daté + courbe** pour chaque test (et chaque distance de sprint), avec le meilleur de tous les temps mis en avant.
+  - Migration automatique des anciens sprints (`sprint30` → `sprint 30 m`) sans perte de données.
+
+---
+
 ## Nouveautés v6 (profondeur, UX, science du corps)
 
 - **UX des minuteurs refaite** : correction du bug où les boutons d'un chrono en cours (Suivant / Arrêter / Technique) pouvaient rater un tap (les contrôles étaient recréés ~60×/s). Désormais contrôles **statiques** + **anneau de progression** + boutons ronds ergonomiques avec **Pause/Reprise** sur tous les minuteurs (routine, méditation, Tabata/EMOM, étirements).

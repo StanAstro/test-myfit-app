@@ -281,19 +281,40 @@ function renderPRs() {
     });
   }
 
-  // regroupe les tests par famille pour une UI plus lisible
+  // regroupe les tests par famille, dans un ordre logique
   const groups = {
     'Détente & explosivité': ['vertical', 'broad', 'standingReach'],
-    'Vitesse': ['sprint10', 'sprint20', 'sprint40', 'sprint30'],
+    'Vitesse': ['sprint'],
     'Agilité': ['agility5105', 'ttest', 'illinois'],
     'Endurance & capacité': ['cooper', 'yoyo', 'maxPullups', 'plankHold'],
     'Souplesse': ['sitreach', 'shoulderMob']
   };
+  const athRow = (id, pr, labelOverride) => {
+    const t = ATH_TESTS[id];
+    const label = labelOverride || (t ? t.label : id);
+    const unit = pr ? pr.unit : (t ? t.unit : '');
+    const val = pr ? (pr.allBest ?? pr.value) : null;
+    const nMeas = pr ? pr.history.length : 0;
+    return `<div class="card-sm card-interactive" ${a11y(label)} onclick="${pr ? `showAthHistory('${esc(pr.testId)}')` : `showAddAthleticPR('${id}')`}">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div><span style="font-size:16px" aria-hidden="true">${t ? t.icon : '📊'}</span> <span style="font-size:13px;font-weight:500">${esc(label)}</span>
+        ${nMeas ? `<div style="font-size:9px;color:var(--text3);margin-left:24px">${nMeas} mesure${nMeas > 1 ? 's' : ''} · meilleur</div>` : ''}</div>
+        <div style="text-align:right"><div style="font-family:var(--font-display);font-size:20px;color:${pr ? 'var(--accent)' : 'var(--text3)'}">${pr ? val + ' ' + unit : '＋'}</div></div>
+      </div></div>`;
+  };
   for (const [grp, ids] of Object.entries(groups)) {
     html += `<div class="section-label" style="margin-top:18px">${grp}</div>`;
-    html += ids.map(id => { const t = ATH_TESTS[id]; if (!t) return ''; const pr = athPRs[id]; return `<div class="card-sm card-interactive" ${a11y(t.label)} onclick="showAddAthleticPR('${id}','${esc(t.label)}','${t.unit}')">
-      <div style="display:flex;justify-content:space-between;align-items:center"><div><span style="font-size:16px" aria-hidden="true">${t.icon}</span> <span style="font-size:13px;font-weight:500">${esc(t.label)}</span></div>
-      <div style="font-family:var(--font-display);font-size:20px;color:${pr ? 'var(--accent)' : 'var(--text3)'}">${pr ? pr.value + ' ' + t.unit : '— ajouter'}</div></div></div>`; }).join('');
+    for (const id of ids) {
+      const t = ATH_TESTS[id]; if (!t) continue;
+      if (t.parametric) {
+        // affiche chaque distance déjà mesurée + un bouton "ajouter"
+        const measured = Storage.getAthleticByTest(id).sort((a, b) => (a.param || 0) - (b.param || 0));
+        measured.forEach(pr => html += athRow(id, pr, `${t.label} ${pr.param} ${t.parametric.unit}`));
+        html += `<div class="card-sm card-interactive" ${a11y('Ajouter un sprint')} onclick="showAddAthleticPR('${id}')"><div style="display:flex;justify-content:space-between;align-items:center"><div><span style="font-size:16px">${t.icon}</span> <span style="font-size:13px;font-weight:500">${esc(t.label)} — nouvelle distance</span></div><div style="font-size:20px;color:var(--text3)">＋</div></div></div>`;
+      } else {
+        html += athRow(id, athPRs[id]);
+      }
+    }
   }
   html += `</div>`;
   document.getElementById('page-prs').innerHTML = html;
@@ -314,11 +335,55 @@ function saveForcePR() {
   Storage.setForcePR(exId, eq, w, r); closeSheet('generic-sheet'); toast('Record enregistré 🏆'); renderPRs();
 }
 function showAddAthleticPR(id, label, unit) {
-  openSheet('generic-sheet', `<div class="sheet-handle"></div><div class="sheet-title">${esc(label)}</div>
-    <div class="input-label">Valeur (${esc(unit)})</div><input class="input" type="number" step="0.01" id="ath-v">
-    <button class="btn btn-primary btn-full" style="margin-top:12px" onclick="saveAthleticPR('${id}','${esc(unit)}')">Enregistrer</button>`);
+  const t = ATH_TESTS[id]; if (!t) return;
+  const param = t.parametric;
+  const paramHtml = param ? `<div class="input-label">${esc(param.label)} (${esc(param.unit)})</div>
+    <div class="pattern-chips" id="ath-param" role="group" aria-label="${esc(param.label)}">${param.options.map((o, i) => `<div class="pattern-chip ${i === 1 ? 'active' : ''}" ${a11y(o + ' ' + param.unit)} onclick="athPickParam(this,${o})">${o} ${esc(param.unit)}</div>`).join('')}</div>
+    <input type="hidden" id="ath-param-val" value="${param.options[1]}">` : '';
+  const attemptsHtml = t.repeatable
+    ? `<div class="input-label">Essais (${esc(t.unit)}) — ${t.better === 'low' ? 'le meilleur = le plus petit' : 'le meilleur = le plus grand'}</div>
+       <div id="ath-attempts"><input class="input input-sm" type="number" step="0.01" placeholder="Essai 1"></div>
+       <button class="btn btn-ghost btn-sm" style="margin-top:6px" onclick="athAddAttempt()">+ Ajouter un essai</button>
+       <div style="font-size:10px;color:var(--text3);margin-top:4px">Plusieurs essais le même jour → on garde ton meilleur et on note la moyenne de la séance.</div>`
+    : `<div class="input-label">Valeur (${esc(t.unit)})</div><input class="input" type="number" step="0.01" id="ath-v">
+       <div style="font-size:10px;color:var(--text3);margin-top:4px">Test réalisé une fois par séance → on suit l'évolution dans le temps.</div>`;
+  openSheet('generic-sheet', `<div class="sheet-handle"></div><div class="sheet-title">${esc(t.label)}</div>
+    <div class="sheet-sub">${esc(t.how)}</div>
+    ${paramHtml}
+    ${attemptsHtml}
+    <button class="btn btn-primary btn-full" style="margin-top:12px" onclick="saveAthleticPR('${id}')">Enregistrer</button>`);
 }
-function saveAthleticPR(id, unit) { const v = +document.getElementById('ath-v').value; if (!v) { toast('Renseigne une valeur', 'warn'); return; } Storage.setAthleticPR(id, v, unit); closeSheet('generic-sheet'); toast('Record enregistré 🏆'); renderPRs(); }
+function athPickParam(el, val) { document.querySelectorAll('#ath-param .pattern-chip').forEach(c => { c.classList.remove('active'); c.setAttribute('aria-pressed', 'false'); }); el.classList.add('active'); el.setAttribute('aria-pressed', 'true'); document.getElementById('ath-param-val').value = val; }
+function athAddAttempt() { const box = document.getElementById('ath-attempts'); const n = box.children.length + 1; const inp = document.createElement('input'); inp.className = 'input input-sm'; inp.type = 'number'; inp.step = '0.01'; inp.placeholder = 'Essai ' + n; inp.style.marginTop = '6px'; box.appendChild(inp); inp.focus(); }
+function saveAthleticPR(id) {
+  const t = ATH_TESTS[id]; if (!t) return;
+  let attempts;
+  if (t.repeatable) attempts = [...document.querySelectorAll('#ath-attempts input')].map(i => +i.value).filter(v => v > 0);
+  else { const v = +document.getElementById('ath-v').value; attempts = v > 0 ? [v] : []; }
+  if (!attempts.length) { toast('Renseigne au moins une valeur', 'warn'); return; }
+  let storeKey = id, param = null;
+  if (t.parametric) { param = +document.getElementById('ath-param-val').value; storeKey = id + '@' + param; }
+  const res = Storage.setAthleticPR(storeKey, attempts, { unit: t.unit, better: t.better, param });
+  if (res && res.ok === false) { toast('Échec : ' + res.error, 'error'); return; }
+  closeSheet('generic-sheet');
+  toast(attempts.length > 1 ? `Enregistré 🏆 (meilleur de ${attempts.length} essais)` : 'Enregistré 🏆');
+  renderPRs();
+}
+function showAthHistory(storeKey) {
+  const pr = Storage.getAthleticPRs()[storeKey]; if (!pr) return;
+  const baseId = storeKey.split('@')[0]; const t = ATH_TESTS[baseId] || {};
+  const title = t.parametric ? `${t.label} ${pr.param} ${t.parametric.unit}` : (t.label || storeKey);
+  const h = pr.history.slice();
+  openSheet('generic-sheet', `<div class="sheet-handle"></div><div class="sheet-title">${esc(title)}</div>
+    <div class="sheet-sub">Meilleur : <b style="color:var(--accent)">${pr.allBest} ${esc(pr.unit)}</b> · ${h.length} mesure(s)</div>
+    ${h.length >= 2 ? `<div class="chart-wrap chart-140"><canvas id="ath-hist-chart"></canvas></div>` : ''}
+    <div style="margin-top:10px">${h.slice().reverse().map(e => `<div class="card-sm" style="display:flex;justify-content:space-between;align-items:center"><span style="font-size:12px;color:var(--text2)">${fmtDate(e.date)}</span><span style="font-weight:600">${e.value} ${esc(pr.unit)}${e.attempts && e.attempts.length > 1 ? ` <span style="color:var(--text3);font-size:10px">(moy. ${e.avg}, ${e.attempts.length} essais)</span>` : ''}</span></div>`).join('')}</div>
+    <div style="display:flex;gap:6px;margin-top:10px"><button class="btn btn-primary" style="flex:1" onclick="showAddAthleticPR('${esc(baseId)}')">+ Nouvelle mesure</button><button class="btn btn-outline" onclick="closeSheet('generic-sheet')">Fermer</button></div>`);
+  if (h.length >= 2 && typeof lineChart === 'function') {
+    const pal = (typeof chartPalette === 'function') ? chartPalette() : { blue: '#4d9ef5', blueDim: 'rgba(77,158,245,.12)' };
+    lineChart('ath-hist-chart', h.map(e => fmtDate(e.date)), [{ label: title, data: h.map(e => e.value), borderColor: pal.blue, backgroundColor: pal.blueDim, fill: true }], { reverse: pr.better === 'low' });
+  }
+}
 function showPRHistory(exId, eq) {
   const pr = Storage.getForcePRs()[exId + '|' + eq]; if (!pr) return;
   openSheet('generic-sheet', `<div class="sheet-handle"></div><div class="sheet-title">${esc(EXERCISE_DB[exId]?.name || exId)}</div>
@@ -335,7 +400,7 @@ function renderAthletics() {
   athEx.forEach(id => { const q = (EXERCISE_DB[id].athleticQualities || [])[0]; if (quals[q]) quals[q].push(id); else (quals.puissance.push(id)); });
   const athPRs = Storage.getAthleticPRs();
   // mini-résumé des projections pour les qualités suivies
-  const projCards = Object.keys(athPRs).map(id => { const pr = Coach.projectAthletic(id, 8); if (!pr || pr.points < 3 || pr.r2 < 0.5) return ''; const lower = typeof ATH_TESTS !== 'undefined' && ATH_TESTS[id] && ATH_TESTS[id].better === 'low'; const improving = lower ? pr.perWeek < 0 : pr.perWeek > 0; if (!improving) return ''; return `<div class="card-sm" style="display:flex;justify-content:space-between;align-items:center"><span style="font-size:12px">${esc((ATH_TESTS[id] || {}).label || id)}</span><span style="font-size:12px;color:var(--accent)">🎯 ${pr.projected} ${esc(pr.unit)} <span style="color:var(--text3)">+8 sem.</span></span></div>`; }).filter(Boolean).join('');
+  const projCards = Object.keys(athPRs).map(id => { const pr = Coach.projectAthletic(id, 8); if (!pr || pr.points < 3 || pr.r2 < 0.5) return ''; const meta = athMeta(id); const improving = meta.lower ? pr.perWeek < 0 : pr.perWeek > 0; if (!improving) return ''; return `<div class="card-sm" style="display:flex;justify-content:space-between;align-items:center"><span style="font-size:12px">${esc(meta.label)}</span><span style="font-size:12px;color:var(--accent)">🎯 ${pr.projected} ${esc(pr.unit)} <span style="color:var(--text3)">+8 sem.</span></span></div>`; }).filter(Boolean).join('');
   let html = pageHeader('ATHLÉTISME', 'Vitesse · détente · agilité — mentalité basket/NFL', { back: true, fallback: 'train' }) + `
   <div class="px">
   <div class="ai-insight fade-up"><div class="ai-insight-header"><div class="ai-pulse"></div><span class="ai-title">⚡ Devenir explosif</span></div>
