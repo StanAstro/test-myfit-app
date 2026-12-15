@@ -372,6 +372,7 @@ const Storage = {
       const merged = {
         ...cur, profile: inc.profile,
         week: inc.week ?? cur.week,
+        calendarPlans: { ...(cur.calendarPlans || {}), ...(inc.calendarPlans || {}) },
         weightLog: [...cur.weightLog, ...newW].sort((a, b) => new Date(a.date) - new Date(b.date)),
         sessionLogs: [...newSess, ...cur.sessionLogs].sort((a, b) => new Date(b.date) - new Date(a.date)).slice(0, 200),
         exerciseNotes: mergedNotes,
@@ -409,7 +410,7 @@ const ProgramEngine = {
     if (!tpl) return null;
     const profile = Storage.getProfile();
     const osgood = profile.health?.osgood;
-    const usage = opts.rotate === false ? {} : this._recentUsage();
+    const usage = opts.block == null && opts.rotate !== false ? this._recentUsage() : {};
     const picks = [];
     const used = new Set();
     for (const slot of tpl.slots) {
@@ -433,6 +434,12 @@ const ProgramEngine = {
         if (u !== 0) return u;
         return a.localeCompare(b);                          // stable
       });
+      if (opts.block != null && candidates.length) {
+        const impact = osgood ? kneeScore(EXERCISE_DB[candidates[0]]) : null;
+        const eligible = osgood ? candidates.filter(id => kneeScore(EXERCISE_DB[id]) === impact) : candidates;
+        const offset = ((opts.block % eligible.length) + eligible.length) % eligible.length;
+        candidates = eligible.slice(offset).concat(eligible.slice(0, offset));
+      }
       const chosen = candidates.slice(0, slot.pick);
       chosen.forEach(id => { used.add(id); picks.push({ id, slotLabel: slot.label, role: slot.role }); });
     }

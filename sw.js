@@ -4,7 +4,7 @@
    - CDN (Chart.js, Google Fonts) : stale-while-revalidate, mis en cache à la 1re visite en ligne
    - YouTube : jamais mis en cache (lecture en ligne uniquement, respect vie privée)
    Les DONNÉES utilisateur ne passent pas par là : elles vivent en localStorage. */
-const VERSION = 'myfit-v1';
+const VERSION = 'myfit-calendar-v2';
 const CORE = VERSION + '-core';
 const RUNTIME = VERSION + '-runtime';
 

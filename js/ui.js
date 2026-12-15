@@ -219,40 +219,62 @@ function buildFatigueTrack(cur) {
   el.innerHTML = Array.from({ length: 10 }, (_, i) => { const n = i + 1; const c = n <= cur ? (n <= 4 ? 'f-low' : n <= 7 ? 'f-mid' : 'f-high') : ''; return `<div class="fatigue-dot ${c}" ${a11y('Fatigue ' + n + ' sur 10')} aria-pressed="${n <= cur}" onclick="haptic();setFatigue(${n})"></div>`; }).join('');
 }
 function setFatigue(n) { Storage.setFatigue(n); buildFatigueTrack(n); }
+function localDateKey(date) {
+  const d = new Date(date);
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+function mondayOf(date) { const d = new Date(date); d.setHours(12,0,0,0); d.setDate(d.getDate() - ((d.getDay()+6)%7)); return d; }
+function addCalendarDays(date, days) { const d = new Date(date); d.setDate(d.getDate()+days); return d; }
+function rotationBlock(date) { const d = mondayOf(date); return Math.floor((Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()) - Date.UTC(2026,0,5)) / (28*86400000)); }
+function selectedProgramDate() { return addCalendarDays(programWeekStart, curDayIdx); }
+function selectProgramDay(i, home = false) { if (home) programWeekStart = mondayOf(new Date()); curDayIdx = i; curPlan = null; nav('program'); }
+function moveProgramWeek(n) { programWeekStart = addCalendarDays(programWeekStart, 7*n); curPlan = null; renderProgram(); }
+function programToday() { programWeekStart = mondayOf(new Date()); curDayIdx = todayDayIdx(); curPlan = null; renderProgram(); }
 function buildWeekStrip(id, todayIdx, logs, weekStart) {
   const el = document.getElementById(id); if (!el) return;
   const week = Storage.getWeek();
   el.innerHTML = week.map((d, i) => {
-    const done = logs.some(s => new Date(s.date) >= weekStart && s.dayIndex === i);
-    const isToday = i === todayIdx;
+    const date = addCalendarDays(weekStart, i), key = localDateKey(date);
+    const done = logs.some(s => localDateKey(s.date) === key);
+    const isToday = key === localDateKey(new Date());
     const icon = done ? '✓' : d.type === 'gym' ? '💪' : d.type === 'rugby' ? '🏉' : d.type === 'mobility' ? '🧘' : '😴';
-    return `<div class="week-day ${isToday ? 'today' : ''} ${d.type === 'rugby' ? 'rugby' : ''} ${done ? 'done' : ''}" ${a11y(d.name + ' : ' + d.label)} onclick="haptic();curDayIdx=${i};nav('program')">
-      <div class="week-day-name">${esc(d.name.slice(0, 3))}</div><div class="week-day-icon" aria-hidden="true">${icon}</div><div class="week-day-type">${esc(d.label.slice(0, 6))}</div></div>`;
+    return `<div class="week-day ${isToday ? 'today' : ''} ${d.type === 'rugby' ? 'rugby' : ''} ${done ? 'done' : ''}" ${a11y(d.name + ' ' + date.toLocaleDateString('fr-FR') + ' : ' + d.label)} onclick="haptic();selectProgramDay(${i},${id === 'home-week'})">
+      <div class="week-day-name">${esc(d.name.slice(0, 3))} ${date.getDate()}</div><div class="week-day-icon" aria-hidden="true">${icon}</div><div class="week-day-type">${esc(d.label.slice(0, 6))}</div></div>`;
   }).join('');
 }
 
 /* ===== PROGRAM (adaptatif) ===== */
 let curDayIdx = 0;
+let programWeekStart = mondayOf(new Date());
 function renderProgram() {
   const week = Storage.getWeek();
   const d = week[curDayIdx] || week[todayDayIdx()];
   const todayIdx = todayDayIdx();
-  const weekStart = new Date(new Date().setHours(0, 0, 0, 0) - ((new Date().getDay() + 6) % 7) * 86400000);
+  const weekStart = programWeekStart;
+  const selectedDate = selectedProgramDate();
+  const isSelectedToday = localDateKey(selectedDate) === localDateKey(new Date());
 
   let html = `<div class="page-header"><div style="display:flex;justify-content:space-between;align-items:flex-start">
     <div><div class="page-title">PROGRAMME</div><div class="page-sub">Adapté à ton matériel, ta santé et ta fatigue</div></div>
     <button class="btn btn-outline btn-xs" style="margin-top:6px" onclick="haptic();showWeekEditor()" aria-label="Modifier la semaine">✎ Semaine</button></div></div>
+  <div class="px" style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:10px">
+    <button class="btn btn-outline btn-xs" onclick="moveProgramWeek(-1)" aria-label="Semaine précédente">←</button>
+    <span style="font-size:12px;text-align:center">${esc(weekStart.toLocaleDateString('fr-FR',{day:'numeric',month:'short',year:'numeric'}))} – ${esc(addCalendarDays(weekStart,6).toLocaleDateString('fr-FR',{day:'numeric',month:'short',year:'numeric'}))}</span>
+    <button class="btn btn-outline btn-xs" onclick="moveProgramWeek(1)" aria-label="Semaine suivante">→</button>
+    <button class="btn btn-outline btn-xs" onclick="programToday()">Aujourd’hui</button>
+  </div>
   <div class="week-strip" id="prog-week" style="margin-bottom:10px"></div>
   <div class="px">
   <div class="card fade-up">
     <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px">
-      <div><div style="font-size:19px;font-weight:600">${esc(d.name)}</div><div style="font-size:12px;color:var(--text2)">${esc(d.label)} · ${esc(d.time)}</div></div>
+      <div><div style="font-size:19px;font-weight:600">${esc(selectedDate.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'}))}</div><div style="font-size:12px;color:var(--text2)">${esc(d.label)} · ${esc(d.time)}</div></div>
       <span class="badge ${d.type === 'rugby' ? 'badge-orange' : d.type === 'gym' ? 'badge-green' : d.type === 'mobility' ? 'badge-blue' : 'badge-gray'}">${esc(d.type)}</span>
     </div>
     <div class="feel-box"><p>${esc(d.note)}</p></div>
   </div>`;
 
   if (d.type === 'gym') {
+    html += `<div class="card-sm" style="margin-bottom:10px;font-size:12px;color:var(--text2)">Les mouvements restent stables 4 semaines pour progresser, puis les alternatives disponibles tournent. Adapte la charge à ta récupération et aux entraînements de rugby. En cas de douleur au genou, arrête le mouvement douloureux et demande conseil à un professionnel de santé.</div>`;
     html += equipmentPickerHTML();
     const built = getProgramPlan(curDayIdx, d.template);
     const insight = Coach.sessionInsight(d.template, curEquip);
@@ -262,7 +284,7 @@ function renderProgram() {
       html += `<div class="card card-interactive fade-up" ${a11y('Échauffement : ' + wu.label)} onclick="showWarmup('${built.warmup}')">
         <div style="display:flex;justify-content:space-between;align-items:center"><div><div style="font-size:14px;font-weight:600">🔥 ${esc(wu.label)}</div><div style="font-size:11px;color:var(--text3);margin-top:2px">${wu.items.length} étapes · voir le détail</div></div><span style="color:var(--text3)" aria-hidden="true">›</span></div></div>`;
     }
-    html += `<button class="btn btn-primary btn-full fade-up" style="margin:4px 0 8px" onclick="haptic('medium');startSession(${curDayIdx})">🏋 Démarrer cette séance</button>
+    html += `${isSelectedToday ? `<button class="btn btn-primary btn-full fade-up" style="margin:4px 0 8px" onclick="haptic('medium');startSession(${curDayIdx})">🏋 Démarrer cette séance</button>` : `<button class="btn btn-outline btn-full" style="margin:4px 0 8px" onclick="haptic('medium');startSession(${curDayIdx})">Faire cette séance aujourd’hui</button><div class="card-sm" style="margin-bottom:8px">La séance sera enregistrée à la date réelle.</div>`}
     <div style="display:flex;gap:6px;margin-bottom:12px"><button class="btn btn-outline btn-sm fade-up" style="flex:1" onclick="haptic();nav('library')">📚 Bibliothèque</button><button class="btn btn-outline btn-sm fade-up" style="flex:1" onclick="haptic();nav('tools')">🧮 Outils</button></div>`;
     (built?.exercises || []).forEach((item, i) => {
       const ex = EXERCISE_DB[item.id]; if (!ex) return;
@@ -322,12 +344,16 @@ function toggleEquip(k) {
 let curPlan = null;   // { dayIdx, template, equipKey, equip, exercises:[{id, role, slotLabel, variantIdx}] }
 function getProgramPlan(dayIdx, template) {
   const equipKey = Storage.equipKey(curEquip);
-  if (curPlan && curPlan.dayIdx === dayIdx && curPlan.template === template && curPlan.equipKey === equipKey) return curPlan;
-  const built = ProgramEngine.buildSession(template, curEquip);
+  const dateKey = localDateKey(selectedProgramDate());
+  const healthKey = Storage.getProfile().health?.osgood ? 'osgood' : 'standard';
+  const planKey = [dateKey, template, equipKey, healthKey].join('|');
+  if (curPlan && curPlan.planKey === planKey) return curPlan;
+  const saved = Storage.get().calendarPlans?.[planKey];
+  const built = ProgramEngine.buildSession(template, curEquip, { block: rotationBlock(selectedProgramDate()) });
   curPlan = {
-    dayIdx, template, equipKey, equip: [...curEquip],
+    dayIdx, template, equipKey, dateKey, planKey, equip: [...curEquip],
     warmup: built?.warmup,
-    exercises: (built?.exercises || []).map(it => ({ id: it.id, role: it.role, slotLabel: it.slotLabel, variantIdx: null }))
+    exercises: saved || (built?.exercises || []).map(it => ({ id: it.id, role: it.role, slotLabel: it.slotLabel, variantIdx: null }))
   };
   return curPlan;
 }
@@ -376,6 +402,12 @@ function applySwap(context, idx, kind, arg) {
     if (context === 'session') { target.sets = Coach.schemeSets(arg, target.pattern || 'straight'); }
   } else if (kind === 'restore') {
     if (target.swappedFrom) { target.id = target.swappedFrom; target.swappedFrom = null; target.variantIdx = null; if (context === 'session') target.sets = Coach.schemeSets(target.id, target.pattern || 'straight'); }
+  }
+  if (context === 'program') {
+    const state = Storage.get(); state.calendarPlans = state.calendarPlans || {};
+    state.calendarPlans[curPlan.planKey] = curPlan.exercises;
+    const result = Storage.save(state);
+    if (!result.ok) { toast('Modification non sauvegardée', 'warn'); return; }
   }
   haptic('medium'); closeSheet('generic-sheet');
   toast('Exercice remplacé ✓', 'success', 1500);
