@@ -161,5 +161,27 @@ try { vm.runInContext("Theme.set('light'); if(document.documentElement.getAttrib
 // Robustesse : weight bar avec target==start (ex-division par zéro)
 try { vm.runInContext("Storage.saveProfile({targetWeight:65}); Storage.logWeight(65); renderHome();", ctx); console.log('✓ weight bar no divide-by-zero'); } catch (e) { console.log('✗ weight bar:', e.message); fails++; }
 
+// Calendrier : franchissement d'année, stabilité et remplacement mémorisé.
+try {
+  vm.runInContext(`
+    if (localDateKey(addCalendarDays(mondayOf(new Date(2026,11,31,12)),6)) !== '2027-01-03') throw Error('changement année');
+    if (rotationBlock(new Date(2026,0,5,12)) !== rotationBlock(new Date(2026,0,25,12))) throw Error('bloc instable');
+    if (rotationBlock(new Date(2026,0,5,12)) === rotationBlock(new Date(2026,1,2,12))) throw Error('rotation absente');
+    curEquip=['salle']; curDayIdx=1; programWeekStart=mondayOf(new Date(2026,0,5,12)); curPlan=null;
+    const p1=getProgramPlan(1,'lower-force').exercises.map(x=>x.id).join(',');
+    programWeekStart=addCalendarDays(programWeekStart,7); curPlan=null;
+    const p2=getProgramPlan(1,'lower-force').exercises.map(x=>x.id).join(',');
+    if(p1!==p2) throw Error('exercices instables');
+    programWeekStart=addCalendarDays(programWeekStart,21); curPlan=null;
+    const p3=getProgramPlan(1,'lower-force').exercises.map(x=>x.id).join(',');
+    if(p1===p3) throw Error('exercices ne tournent pas');
+    const first=curPlan.exercises[0]; const alts=ProgramEngine.alternativesFor(first.id, first.role, curEquip);
+    if(alts.swaps.length) { applySwap('program',0,'exercise',alts.swaps[0]); const saved=curPlan.exercises[0].id; curPlan=null; if(getProgramPlan(1,'lower-force').exercises[0].id!==saved) throw Error('remplacement non sauvegardé'); }
+    buildWeekStrip('prog-week', 0, [{date:'2026-01-06T12:00:00'}], new Date(2026,0,12,12));
+    if(document.getElementById('prog-week').innerHTML.includes('done')) throw Error('séance ancienne marquée sur mauvaise semaine');
+  `, ctx);
+  console.log('✓ calendrier : dates, rotation et sauvegarde');
+} catch (e) { console.log('✗ calendrier :', e.message); fails++; }
+
 console.log(fails === 0 ? '\n✅ SMOKE TEST PASSED' : '\n❌ ' + fails + ' échec(s)');
 process.exit(fails === 0 ? 0 : 1);
